@@ -36,6 +36,9 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
+          # Newer "cryptography" releases ship no ready-made Intel Mac build; compiling it links the
+          # wrong OpenSSL and the app fails to start. Use the newest version that has one instead.
+          if [ "${{ matrix.target }}" = "Intel" ]; then export PIP_ONLY_BINARY=cryptography; fi
           pip install -r requirements.txt pyinstaller
 
       - name: Set version from tag
