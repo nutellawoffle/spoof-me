@@ -61,7 +61,7 @@ jobs:
           python -c "import pytun_pmd3" 2>/dev/null && EXTRA="--collect-all pytun_pmd3"
           pyinstaller --noconfirm --windowed --uac-admin --name SpoofMe --icon assets/icon.ico \
             --add-data "static;static" --collect-all pymobiledevice3 --collect-all webview \
-            --copy-metadata pymobiledevice3 $EXTRA app.py
+            --recursive-copy-metadata pymobiledevice3 $EXTRA app.py
 
       - name: Build Mac app
         if: matrix.target != 'windows'
@@ -69,7 +69,7 @@ jobs:
           pyinstaller --noconfirm --windowed --name SpoofMe --icon assets/icon.icns \
             --osx-bundle-identifier com.spoofme.app \
             --add-data "static:static" --collect-all pymobiledevice3 --collect-all webview \
-            --copy-metadata pymobiledevice3 app.py
+            --recursive-copy-metadata pymobiledevice3 app.py
           codesign --force --deep --sign - dist/SpoofMe.app
 
       - name: Check the packaged app works
