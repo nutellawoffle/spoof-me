@@ -121,6 +121,7 @@
   main { position: relative; min-width: 0; }
   #map { position: absolute; inset: 0; background: #0D0D10; }
   .leaflet-container { font-family: "Geist", sans-serif; }
+  .tint-dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.82) contrast(.9) saturate(.5); }
   .leaflet-control-attribution { background: rgba(9,9,11,.7) !important; color: var(--muted) !important; }
   .leaflet-control-attribution a { color: var(--muted) !important; }
   .leaflet-bar a { background: var(--raise) !important; color: var(--text) !important; border-color: var(--line) !important; }
@@ -147,6 +148,119 @@
 
   @media (max-width: 860px) { body { grid-template-columns: 320px 1fr; } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+  .realpin { width: 16px; height: 16px; border-radius: 50%; background: var(--ghost); border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(160,140,255,.25); }
+  .wp.stopm { background: #3A3A44; color: var(--text); }
+  .dev-switch { margin-top: 12px; width: 100%; display: flex; justify-content: space-between; align-items: center; background: var(--bg); border: 1px solid var(--line);
+                border-radius: 10px; padding: 9px 12px; font-size: 12.5px; color: var(--muted); transition: border-color .2s; }
+  .dev-switch:hover, .dev-switch[aria-expanded="true"] { border-color: var(--line2); color: var(--text); }
+  .dev-switch .chev { color: var(--mint); }
+  .dev-list { margin-top: 8px; display: grid; gap: 4px; animation: stepIn .25s var(--ease); }
+  .dev-opt { display: grid; grid-template-columns: 10px 1fr auto; gap: 10px; align-items: center; width: 100%; text-align: left; background: none; border: 1px solid transparent;
+             border-radius: 10px; padding: 9px 10px; transition: background .2s, border-color .2s; }
+  .dev-opt:hover { background: #1C1C22; }
+  .dev-opt.sel { border-color: rgba(139,240,200,.4); background: rgba(139,240,200,.05); }
+  .dev-opt b { display: block; font-weight: 500; font-size: 13.5px; }
+  .dev-opt small { color: var(--muted); font-size: 11.5px; }
+  .dev-opt .tag { font-size: 11px; padding: 3px 8px; border-radius: 999px; }
+  .dev-opt .tag.ok { color: var(--mint); background: rgba(139,240,200,.1); }
+  .dev-opt .tag.todo { color: var(--warn); background: rgba(255,138,107,.1); }
+  .wiz-dev { margin-top: 12px; font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .wiz-dev b { color: var(--text); font-weight: 500; }
+  .wiz-dev .new { font-size: 11px; color: var(--mint-ink); background: var(--mint); padding: 2px 8px; border-radius: 999px; font-weight: 500; }
+  /* header credit */
+  .ver { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; font-size: 11px; color: var(--muted); }
+  .ver .credit { font-size: 11px; color: var(--muted); letter-spacing: .01em; }
+
+  /* where-am-I badge (top right of map) */
+  .right-badges { display: flex; gap: 10px; align-items: flex-start; }
+  .where { pointer-events: auto; background: rgba(15,15,18,.88); backdrop-filter: blur(12px); border: 1px solid var(--line); border-radius: 14px;
+           padding: 9px 14px 10px; min-width: 200px; max-width: 300px; text-align: right; transition: border-color .4s; }
+  .where-k { display: flex; justify-content: flex-end; align-items: center; gap: 7px; font-size: 11.5px; color: var(--muted); }
+  .where-k::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ghost); }
+  .where-v { display: block; font-weight: 500; font-size: 14px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .where.spoofed { border-color: rgba(139,240,200,.45); }
+  .where.spoofed .where-k { color: var(--mint); }
+  .where.spoofed .where-k::before { background: var(--mint); box-shadow: 0 0 0 3px rgba(139,240,200,.18); }
+
+  /* recenter button (bottom left of map) */
+  .recenter { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line) !important; background: rgba(15,15,18,.9); color: var(--text);
+              display: grid; place-items: center; cursor: pointer; transition: border-color .2s, transform .2s var(--ease); }
+  .recenter:hover { border-color: var(--mint) !important; color: var(--mint); }
+  .recenter:active { transform: scale(.94); }
+  .recenter svg { width: 18px; height: 18px; }
+  .leaflet-bottom.leaflet-left { margin: 0 0 14px 14px; }
+  .leaflet-bottom.leaflet-left .leaflet-control { margin: 0; }
+
+  /* travel: Point A / Point B */
+  .route-pts { position: relative; display: grid; gap: 8px; margin-bottom: 16px; }
+  .rp { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; padding: 10px; border-radius: 12px; background: var(--raise);
+        border: 1px solid var(--line); transition: border-color .25s, box-shadow .25s; }
+  .rp.active { border-color: var(--mint); box-shadow: 0 0 0 3px rgba(139,240,200,.1); }
+  .rp-badge { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 700 13px "Geist Mono", monospace; color: var(--mint-ink); margin-top: 2px; }
+  .rp-badge.a { background: var(--ghost); } .rp-badge.b { background: var(--mint); } .rp-badge.s { background: #3A3A44; color: var(--text); }
+  .rp-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .rp-label { font-size: 12.5px; font-weight: 500; }
+  .rp-field { margin: 0; }
+  .rp-field input { padding: 8px 10px; font-size: 13px; }
+  .rp .x { background: none; border: 0; color: var(--muted); font-size: 13px; padding: 0 2px; }
+  .add-stop { background: none; border: 1px dashed var(--line2); border-radius: 10px; padding: 8px; color: var(--muted); font-size: 12.5px; transition: color .2s, border-color .2s; }
+  .add-stop:hover { color: var(--text); border-color: var(--muted); }
+  .add-stop span { color: var(--mint); font-weight: 600; margin-right: 4px; }
+  .row-btns.one { grid-template-columns: 1fr; }
+  .hint b { color: var(--text); font-weight: 500; }
+
+  /* setup guide */
+  .wiz { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; background: rgba(5,5,7,.72); backdrop-filter: blur(10px); animation: wizIn .35s var(--ease); }
+  @keyframes wizIn { from { opacity: 0; } }
+  .wiz-card { width: min(560px, calc(100vw - 40px)); background: linear-gradient(170deg, #17171D, #101014); border: 1px solid var(--line2); border-radius: 22px;
+              padding: 22px 26px 20px; box-shadow: 0 40px 90px -30px rgba(0,0,0,.9); animation: cardIn .5s var(--ease); }
+  @keyframes cardIn { from { transform: translateY(14px) scale(.98); opacity: 0; } }
+  .wiz-head { display: flex; justify-content: space-between; align-items: center; }
+  .brand.small { font-size: 16px; gap: 8px; } .brand.small svg { width: 20px; height: 20px; }
+  .wiz-count { font-size: 11.5px; color: var(--muted); }
+  .wiz-dots { display: flex; gap: 6px; margin: 18px 0 24px; }
+  .wiz-dots i { flex: 1; height: 3px; border-radius: 3px; background: var(--line); overflow: hidden; position: relative; }
+  .wiz-dots i::after { content: ""; position: absolute; inset: 0; background: var(--mint); transform: scaleX(0); transform-origin: left; transition: transform .6s var(--ease); }
+  .wiz-dots i.done::after, .wiz-dots i.now::after { transform: scaleX(1); }
+  .wiz-dots i.now::after { background: linear-gradient(90deg, var(--mint), var(--ghost)); }
+  .wiz-stage { min-height: 250px; }
+  .wstep { display: grid; grid-template-columns: 120px 1fr; gap: 22px; align-items: center; animation: stepIn .45s var(--ease); }
+  @keyframes stepIn { from { opacity: 0; transform: translateX(16px); } }
+  .wstep h2 { font: 600 22px/1.15 "Geist", sans-serif; letter-spacing: -.03em; margin: 0 0 10px; }
+  .wstep p { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+  .wstep ol { margin: 0 0 10px; padding-left: 18px; color: var(--muted); font-size: 14px; display: grid; gap: 6px; }
+  .wstep ol b, .wstep p b { color: var(--text); font-weight: 500; }
+  .wstep .note { font-size: 12.5px; padding: 9px 11px; border-radius: 10px; background: var(--raise); border: 1px solid var(--line); color: var(--muted); }
+  .wstep .note b { color: var(--text); font-weight: 500; }
+  .wart { width: 120px; height: 160px; }
+  .wart .ph { fill: #1D1D24; stroke: #3A3A44; stroke-width: 2; }
+  .wart .scr { fill: #101014; }
+  .wart .mint { fill: var(--mint); } .wart .ghost { stroke: var(--ghost); fill: none; stroke-width: 2.5; }
+  .wart .cable { stroke: var(--muted); stroke-width: 3; fill: none; stroke-linecap: round; stroke-dasharray: 6 6; animation: flow 1.2s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -24; } }
+  .wart .pulse { transform-origin: 60px 74px; animation: wpulse 1.8s ease-out infinite; }
+  @keyframes wpulse { from { transform: scale(.6); opacity: .9; } to { transform: scale(1.6); opacity: 0; } }
+  .wart .tap { animation: tap 1.6s ease-in-out infinite; transform-origin: center; }
+  @keyframes tap { 50% { transform: translateY(4px) scale(.92); } }
+  .wart .toggle-k { animation: tog 2.4s ease-in-out infinite; }
+  @keyframes tog { 0%, 30% { transform: translateX(0); } 50%, 100% { transform: translateX(12px); } }
+  .wart .toggle-bg { animation: togbg 2.4s ease-in-out infinite; }
+  @keyframes togbg { 0%, 30% { fill: #3A3A44; } 50%, 100% { fill: var(--mint); } }
+  .wiz-status { display: flex; align-items: center; gap: 10px; min-height: 40px; margin: 14px 0 6px; padding: 10px 12px; border-radius: 12px; background: var(--raise); font-size: 13px; color: var(--muted); }
+  .wiz-status.ok { color: var(--mint); }
+  .wiz-ic { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; background: rgba(139,240,200,.15); }
+  .wiz-status.err .wiz-ic { background: rgba(255,138,107,.15); }
+  .wiz-status.err { color: var(--warn); }
+  .wiz-status .spin { color: var(--mint); }
+  .wiz-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+  .wiz-btns { display: flex; gap: 8px; margin-left: auto; }
+  .wiz-btns .btn { width: auto; padding: 10px 16px; }
+  .link.muted { color: var(--muted); }
+  .wstep .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+  .wstep .actions .btn { width: auto; padding: 10px 16px; }
+  .done-big { text-align: center; grid-template-columns: 1fr !important; }
+  .done-big .wart { margin: 0 auto 6px; height: 120px; }
 </style>
 </head>
 <body>
@@ -156,7 +270,7 @@
       <svg viewBox="0 0 30 26" aria-hidden="true"><path transform="translate(9,-5)" d="M12 2.5c-4.4 0-8 3.4-8 7.8C4 16 12 23 12 23s8-7 8-12.7c0-4.4-3.6-7.8-8-7.8z" fill="none" stroke="#A08CFF" stroke-width="1.6"/><path d="M12 2.5c-4.4 0-8 3.4-8 7.8C4 16 12 23 12 23s8-7 8-12.7c0-4.4-3.6-7.8-8-7.8z" fill="#8BF0C8"/><circle cx="12" cy="10.3" r="3" fill="#0F0F12"/></svg>
       <span>spoof<b>me</b></span>
     </div>
-    <span class="ver mono" id="ver"></span>
+    <span class="ver"><span class="mono" id="ver"></span><span class="credit">created by adi &lt;3</span></span>
   </header>
 
   <div class="scroll">
@@ -168,7 +282,8 @@
           <div class="dev-sub"><span class="dot" id="devDot"></span><span id="devSub">Connect it with a cable</span></div>
         </div>
       </div>
-      <select class="dev-select" id="devSelect" hidden aria-label="Choose iPhone"></select>
+      <button class="dev-switch" id="devSwitch" hidden aria-expanded="false"><span id="devCount">2 iPhones connected</span><span class="chev">Switch ▾</span></button>
+      <div class="dev-list" id="devList" hidden role="listbox" aria-label="Connected iPhones"></div>
       <div class="setup" id="setup"></div>
     </div>
 
@@ -201,8 +316,25 @@
     <!-- TRAVEL -->
     <section class="panel" id="p-travel" hidden>
       <div id="planner">
-        <p class="hint">Click the map to add points. The first is where you start, the last is your destination, anything in between is a stop.</p>
-        <div class="stops" id="stops"></div>
+        <p class="hint">Choose <b>Point A</b>, where your trip starts, and <b>Point B</b>, where it ends. Search for a place, or select a point and click the map.</p>
+        <div class="route-pts" id="routePts">
+          <div class="rp" data-key="A">
+            <span class="rp-badge a">A</span>
+            <div class="rp-body">
+              <div class="rp-top"><span class="rp-label">Point A · Start</span><button class="link" id="aHere">Use my spot</button></div>
+              <div class="field rp-field"><input class="rp-input" data-key="A" placeholder="Search or click the map" autocomplete="off"><div class="results" hidden></div></div>
+            </div>
+          </div>
+          <div id="stopRows"></div>
+          <button class="add-stop" id="addStop"><span>+</span> Add a stop in between</button>
+          <div class="rp" data-key="B">
+            <span class="rp-badge b">B</span>
+            <div class="rp-body">
+              <div class="rp-top"><span class="rp-label">Point B · Destination</span></div>
+              <div class="field rp-field"><input class="rp-input" data-key="B" placeholder="Search or click the map" autocomplete="off"><div class="results" hidden></div></div>
+            </div>
+          </div>
+        </div>
         <label class="f">How you travel</label>
         <div class="modes" id="modes">
           <button class="chip" data-mode="walk" data-kmh="5" aria-pressed="true">Walk</button>
@@ -213,7 +345,7 @@
         <label class="speed">Speed <input type="range" id="speed" min="1" max="300" value="5" aria-label="Speed in km/h"><output id="speedOut" class="mono">5 km/h</output></label>
         <div class="summary" id="summary" hidden><span>Distance <b id="sumDist">–</b></span><span>Takes <b id="sumTime">–</b></span></div>
         <button class="btn primary" id="goBtn" disabled>Start trip</button>
-        <div class="row-btns"><button class="btn ghost" id="fromHere">Start from my spot</button><button class="btn ghost" id="clearPts">Clear points</button></div>
+        <div class="row-btns one"><button class="btn ghost" id="clearPts">Clear A and B</button></div>
       </div>
       <div id="tripBox" hidden>
         <div class="trip">
@@ -226,17 +358,40 @@
     </section>
   </div>
 
-  <div class="foot"><span>Location: <b id="modeLabel">real</b></span><span><button id="helpBtn">Help</button> <button id="quitBtn" hidden>Quit</button></span></div>
+  <div class="foot"><span>Location: <b id="modeLabel">real</b></span><span><button id="guideBtn">Setup guide</button> <button id="helpBtn">Help</button> <button id="quitBtn" hidden>Quit</button></span></div>
 </aside>
 
 <main>
   <div id="map"></div>
   <div class="overlay">
     <span class="badge" id="coordBadge"><span class="dot" id="mapDot"></span><span class="mono" id="coordText">Using your real location</span></span>
-    <span class="badge" id="demoBadge" hidden><span class="demo-flag">Demo mode</span> no iPhone needed</span>
+    <div class="right-badges">
+      <span class="badge" id="demoBadge" hidden><span class="demo-flag">Demo mode</span> no iPhone needed</span>
+      <div class="where" id="where" aria-live="polite">
+        <span class="where-k" id="whereKind">Real location</span>
+        <span class="where-v" id="whereName">Finding where you are…</span>
+      </div>
+    </div>
   </div>
   <div class="toast" id="toast" role="status"><span class="dot"></span><span id="toastText"></span></div>
 </main>
+
+<div class="wiz" id="wiz" hidden>
+  <div class="wiz-card" role="dialog" aria-modal="true" aria-labelledby="wizTitle">
+    <div class="wiz-head">
+      <div class="brand small"><svg viewBox="0 0 30 26" aria-hidden="true"><path transform="translate(9,-5)" d="M12 2.5c-4.4 0-8 3.4-8 7.8C4 16 12 23 12 23s8-7 8-12.7c0-4.4-3.6-7.8-8-7.8z" fill="none" stroke="#A08CFF" stroke-width="1.6"/><path d="M12 2.5c-4.4 0-8 3.4-8 7.8C4 16 12 23 12 23s8-7 8-12.7c0-4.4-3.6-7.8-8-7.8z" fill="#8BF0C8"/><circle cx="12" cy="10.3" r="3" fill="#16161B"/></svg><span>spoof<b>me</b></span></div>
+      <span class="wiz-count mono" id="wizCount">Step 1 of 4</span>
+    </div>
+    <div class="wiz-dev" id="wizDev" hidden></div>
+    <div class="wiz-dots" id="wizDots"></div>
+    <div class="wiz-stage" id="wizStage"></div>
+    <div class="wiz-status" id="wizStatus"></div>
+    <div class="wiz-foot">
+      <button class="link muted" id="wizSkip">Skip for now</button>
+      <div class="wiz-btns"><button class="btn ghost" id="wizCheck">Check again</button><button class="btn primary" id="wizNext" hidden>Continue</button></div>
+    </div>
+  </div>
+</div>
 
 <script>
 /* Load the map library bundled with the app; fall back to the CDN when running from source. */
@@ -273,9 +428,11 @@ async function busy(btn, label, fn) {
 /* ---------- map ---------- */
 const map = L.map("map", { zoomControl: false, worldCopyJump: true }).setView([25, 10], 3);
 L.control.zoom({ position: "bottomright" }).addTo(map);
-L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-  maxZoom: 19, subdomains: "abcd", attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/">CARTO</a>'
-}).addTo(map);
+// Tiles come through the app itself, which picks a source that needs no API key.
+api("map").then(m => {
+  if (!m.dark) $("map").classList.add("tint-dark");   // make a light map dark to match the app
+  L.tileLayer("/tiles/{z}/{x}/{y}.png", { maxZoom: 19, maxNativeZoom: m.maxNativeZoom, attribution: m.attribution }).addTo(map);
+}).catch(() => toast("The map couldn't load. Check your internet connection.", true));
 const here = L.marker([0, 0], { icon: L.divIcon({ className: "", html: '<div class="pin"><i></i></div>', iconSize: [18, 18] }), interactive: false, zIndexOffset: 1000 });
 const pick = L.marker([0, 0], { icon: L.divIcon({ className: "", html: '<div class="pick"></div>', iconSize: [14, 14] }), draggable: true });
 const routeAll = L.polyline([], { color: "#A08CFF", weight: 3, opacity: .55, dashArray: "6 8" }).addTo(map);
@@ -283,6 +440,61 @@ const routeDone = L.polyline([], { color: "#8BF0C8", weight: 4, opacity: .95 }).
 let wpLayer = L.layerGroup().addTo(map);
 
 let tab = "teleport", state = { mode: "real" }, device = null, flewOnce = false;
+
+/* ---------- real location (approximate, from the internet connection) ---------- */
+let realInfo, realLoading;
+async function getReal() {
+  if (realInfo !== undefined) return realInfo;
+  if (!realLoading) realLoading = api("whereami").then(r => (realInfo = r)).catch(() => (realInfo = null));
+  return realLoading;
+}
+const realMark = L.marker([0, 0], { icon: L.divIcon({ className: "", html: '<div class="realpin" title="Your real location (approx.)"></div>', iconSize: [16, 16] }), interactive: false });
+
+/* ---------- re-center button, bottom left ---------- */
+const Recenter = L.Control.extend({
+  options: { position: "bottomleft" },
+  onAdd() {
+    const b = L.DomUtil.create("button", "recenter");
+    b.title = "Back to my location"; b.setAttribute("aria-label", "Back to my location");
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>';
+    L.DomEvent.disableClickPropagation(b);
+    b.onclick = recenter;
+    return b;
+  }
+});
+map.addControl(new Recenter());
+async function recenter() {
+  if (state.position) return map.flyTo(state.position, Math.max(map.getZoom(), 14), { duration: 1 });
+  const w = await getReal();
+  if (!w) return toast("Couldn't find your real location right now.", true);
+  realMark.setLatLng([w.lat, w.lon]).addTo(map);
+  map.flyTo([w.lat, w.lon], 12, { duration: 1.2 });
+}
+
+/* ---------- where am I: top right of the map ---------- */
+let whereKey = "", whereAt = 0;
+async function updateWhere() {
+  const el = $("where");
+  if (state.mode === "real" || !state.position) {
+    el.classList.remove("spoofed"); $("whereKind").textContent = "Real location";
+    if (whereKey === "real") return;
+    whereKey = "real";
+    const w = await getReal();
+    if (whereKey === "real") $("whereName").textContent = w && w.name ? `${w.name} (approx.)` : "Where you actually are";
+    return;
+  }
+  el.classList.add("spoofed");
+  $("whereKind").textContent = { teleport: "Spoofed location", travel: "Spoofed · on the move", paused: "Spoofed · paused" }[state.mode] || "Spoofed location";
+  const [lat, lon] = state.position, key = lat.toFixed(3) + "," + lon.toFixed(3);
+  if (key === whereKey || (state.mode === "travel" && Date.now() - whereAt < 12000)) return;
+  const first = whereKey === "real" || !whereKey;
+  whereKey = key; whereAt = Date.now();
+  if (first) $("whereName").textContent = fmtC(lat, lon);
+  try {
+    const r = await api(`reverse?lat=${lat}&lon=${lon}`);
+    if (whereKey === key) $("whereName").textContent = r.name || fmtC(lat, lon);
+  } catch { if (whereKey === key) $("whereName").textContent = fmtC(lat, lon); }
+}
 
 /* ---------- tabs ---------- */
 $("seg").addEventListener("click", e => {
@@ -304,7 +516,7 @@ pick.on("dragend", () => { const p = pick.getLatLng(); setPick(p.lat, p.lng); })
 map.on("click", e => {
   const { lat, lng } = e.latlng.wrap();
   if (tab === "teleport") setPick(lat, lng);
-  else if (!["travel", "paused"].includes(state.mode)) { plan.push([lat, lng]); planChanged(); }
+  else if (!["travel", "paused"].includes(state.mode)) setPoint(activeKey, { lat, lon: lng });
 });
 
 let searchT;
@@ -326,7 +538,7 @@ $("results").addEventListener("click", e => {
   $("search").value = r.name.split(",").slice(0, 2).join(",");
   setPick(r.lat, r.lon, true);
 });
-document.addEventListener("click", e => { if (!e.target.closest(".field")) $("results").hidden = true; });
+document.addEventListener("click", e => { document.querySelectorAll(".results").forEach(r => { if (!r.parentElement.contains(e.target)) r.hidden = true; }); });
 ["lat", "lon"].forEach(id => $(id).addEventListener("change", () => {
   const lat = parseFloat($("lat").value), lon = parseFloat($("lon").value);
   if (!isNaN(lat) && !isNaN(lon)) setPick(lat, lon, true);
@@ -363,30 +575,92 @@ $("places").addEventListener("click", async e => {
 });
 api("places").then(r => renderPlaces(r.places)).catch(() => renderPlaces([]));
 
-/* ---------- travel planner ---------- */
-let plan = [], mode = "walk", previewT, preview = null;
+/* ---------- travel planner: Point A, stops, Point B ---------- */
+let pts = { A: null, B: null }, stops = [], activeKey = "A", plan = [], mode = "walk", previewT, preview = null;
+const getPt = k => k === "A" || k === "B" ? pts[k] : stops[+k.slice(1)];
+const putPt = (k, v) => { if (k === "A" || k === "B") pts[k] = v; else stops[+k.slice(1)] = v; };
+const keysInOrder = () => ["A", ...stops.map((_, i) => "S" + i), "B"];
+
+function setActive(k) {
+  activeKey = k;
+  document.querySelectorAll("#p-travel .rp").forEach(r => r.classList.toggle("active", r.dataset.key === k));
+}
+function renderStops() {
+  $("stopRows").innerHTML = stops.map((p, i) => `<div class="rp" data-key="S${i}"><span class="rp-badge s">${i + 1}</span><div class="rp-body">
+      <div class="rp-top"><span class="rp-label">Stop ${i + 1}</span><button class="x" data-rm="${i}" aria-label="Remove stop ${i + 1}">✕</button></div>
+      <div class="field rp-field"><input class="rp-input" data-key="S${i}" placeholder="Search or click the map" autocomplete="off" value="${p ? esc(p.name || fmtC(p.lat, p.lon)) : ""}"><div class="results" hidden></div></div>
+    </div></div>`).join("");
+  setActive(activeKey);
+}
+function inputFor(k) { return document.querySelector(`#p-travel .rp-input[data-key="${k}"]`); }
+async function setPoint(k, p, name) {
+  putPt(k, { lat: p.lat, lon: p.lon, name: name || null });
+  const inp = inputFor(k); if (inp) inp.value = name || fmtC(p.lat, p.lon);
+  // move on to the next empty point
+  const next = keysInOrder().find(x => !getPt(x));
+  if (next) setActive(next);
+  planChanged();
+  if (!name) {   // fill in a readable name
+    try { const r = await api(`reverse?lat=${p.lat}&lon=${p.lon}`); const cur = getPt(k);
+      if (r.name && cur && cur.lat === p.lat && cur.lon === p.lon) { cur.name = r.name; const i2 = inputFor(k); if (i2) i2.value = r.name; } } catch {}
+  }
+}
 function drawPlan() {
   wpLayer.clearLayers();
   if (tab !== "travel" && !["travel", "paused"].includes(state.mode)) { routeAll.setLatLngs([]); routeDone.setLatLngs([]); return; }
-  const pts = state.trip ? null : plan;
-  (pts || []).forEach((p, i) => {
-    const end = i === pts.length - 1 && pts.length > 1;
-    L.marker(p, { icon: L.divIcon({ className: "", html: `<div class="wp ${end ? "end" : ""}">${i === 0 ? "A" : end ? "B" : i}</div>`, iconSize: [22, 22] }) }).addTo(wpLayer);
-  });
-  if (!state.trip) { routeAll.setLatLngs(preview ? preview.path : plan); routeDone.setLatLngs([]); }
+  if (!state.trip) {
+    keysInOrder().forEach((k, i) => {
+      const p = getPt(k); if (!p) return;
+      const label = k === "A" ? "A" : k === "B" ? "B" : i, cls = k === "B" ? "end" : k === "A" ? "" : "stopm";
+      L.marker([p.lat, p.lon], { icon: L.divIcon({ className: "", html: `<div class="wp ${cls}">${label}</div>`, iconSize: [22, 22] }) }).addTo(wpLayer);
+    });
+    routeAll.setLatLngs(preview ? preview.path : plan); routeDone.setLatLngs([]);
+  }
 }
 function planChanged() {
-  $("stops").innerHTML = plan.map((p, i) => {
-    const end = i === plan.length - 1 && plan.length > 1;
-    const label = i === 0 ? "Start" : end ? "Destination" : `Stop ${i}`;
-    return `<div class="stop ${end ? "end" : ""}"><span class="b">${i === 0 ? "A" : end ? "B" : i}</span><span>${label} <span class="mono" style="color:var(--muted)">${p[0].toFixed(4)}, ${p[1].toFixed(4)}</span></span><button data-rm="${i}" aria-label="Remove">✕</button></div>`;
-  }).join("");
-  $("goBtn").disabled = plan.length < 2;
+  plan = keysInOrder().map(getPt).filter(Boolean).map(p => [p.lat, p.lon]);
+  $("goBtn").disabled = !(pts.A && pts.B);
+  $("goBtn").textContent = pts.A && pts.B ? "Start trip from A to B" : !pts.A ? "Choose Point A first" : "Now choose Point B";
   preview = null; drawPlan(); $("summary").hidden = true;
   clearTimeout(previewT);
-  if (plan.length >= 2) previewT = setTimeout(loadPreview, 300);
+  if (pts.A && pts.B) previewT = setTimeout(loadPreview, 300);
 }
-$("stops").addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (b) { plan.splice(+b.dataset.rm, 1); planChanged(); } });
+// searching inside Point A / B / stop boxes
+let rpSearchT;
+$("routePts").addEventListener("focusin", e => { const i = e.target.closest(".rp-input"); if (i) setActive(i.dataset.key); });
+$("routePts").addEventListener("click", e => {
+  const rm = e.target.closest("[data-rm]");
+  if (rm) { stops.splice(+rm.dataset.rm, 1); if (activeKey.startsWith("S")) activeKey = "B"; renderStops(); planChanged(); return; }
+  const row = e.target.closest(".rp"); if (row && !e.target.closest(".results")) setActive(row.dataset.key);
+  const b = e.target.closest(".results button[data-i]"); if (!b) return;
+  const box = b.parentElement, r = box._data[+b.dataset.i]; box.hidden = true;
+  const short = r.name.split(",").slice(0, 2).join(",");
+  setPoint(box._key, { lat: r.lat, lon: r.lon }, short);
+  map.flyTo([r.lat, r.lon], Math.max(map.getZoom(), 12), { duration: 1 });
+});
+$("routePts").addEventListener("input", e => {
+  const inp = e.target.closest(".rp-input"); if (!inp) return;
+  const box = inp.nextElementSibling, q = inp.value.trim(); clearTimeout(rpSearchT);
+  if (q.length < 3) { box.hidden = true; return; }
+  rpSearchT = setTimeout(async () => {
+    try {
+      const { results } = await api("search?q=" + encodeURIComponent(q));
+      box.innerHTML = results.length ? results.map((r, i) => `<button data-i="${i}" title="${esc(r.name)}">${esc(r.name)}</button>`).join("") : '<button disabled>No places found</button>';
+      box._data = results; box._key = inp.dataset.key; box.hidden = false;
+    } catch (err) { toast(err.message, true); }
+  }, 350);
+});
+$("routePts").addEventListener("keydown", e => {
+  const inp = e.target.closest(".rp-input"); if (!inp || e.key !== "Enter") return;
+  const f = inp.nextElementSibling.querySelector("button[data-i]"); if (f) f.click();
+});
+$("addStop").onclick = () => { stops.push(null); activeKey = "S" + (stops.length - 1); renderStops(); planChanged(); inputFor(activeKey).focus(); };
+$("aHere").onclick = async () => {
+  if (state.position) return setPoint("A", { lat: state.position[0], lon: state.position[1] });
+  const w = await getReal();
+  if (w) setPoint("A", { lat: w.lat, lon: w.lon }, w.name ? w.name + " (approx.)" : null);
+  else toast("Couldn't find your spot. Search for it or click the map instead.", true);
+};
 const tripBody = () => ({ points: plan.map(([lat, lon]) => ({ lat, lon })), profile: mode === "straight" ? "drive" : mode, straight: mode === "straight", speed: +$("speed").value });
 async function loadPreview() {
   try {
@@ -400,17 +674,19 @@ $("modes").addEventListener("click", e => {
   const b = e.target.closest(".chip"); if (!b) return;
   mode = b.dataset.mode; $("modes").querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", c === b));
   $("speed").value = b.dataset.kmh; $("speedOut").textContent = b.dataset.kmh + " km/h";
-  if (plan.length >= 2) loadPreview();
+  if (pts.A && pts.B) loadPreview();
 });
 $("speed").addEventListener("input", () => {
   $("speedOut").textContent = $("speed").value + " km/h";
   if (preview) { const d = preview.distance / ($("speed").value / 3.6); $("sumTime").textContent = fmtT(d); }
 });
-$("clearPts").onclick = () => { plan = []; planChanged(); };
-$("fromHere").onclick = () => {
-  if (!state.position) return toast("Set a location first, or click the map to choose a start.", true);
-  plan.unshift([state.position[0], state.position[1]]); planChanged();
-};
+function resetPlan() {
+  pts = { A: null, B: null }; stops = [];
+  document.querySelectorAll("#p-travel .rp-input").forEach(i => i.value = "");
+  renderStops(); setActive("A"); planChanged();
+}
+$("clearPts").onclick = resetPlan;
+renderStops(); setActive("A"); planChanged();
 $("goBtn").onclick = () => {
   if (!device) return toast("Connect your iPhone first.", true);
   busy($("goBtn"), "Starting trip…", async () => {
@@ -422,7 +698,7 @@ $("pauseBtn").onclick = () => busy($("pauseBtn"), state.mode === "paused" ? "Res
   const r = await api(state.mode === "paused" ? "resume" : "pause", {}); applyState(r.state);
 });
 $("stopBtn").onclick = () => busy($("stopBtn"), "Stopping…", async () => {
-  const r = await api("stop", {}); applyState(r.state); plan = []; planChanged(); toast("Stopped. Your iPhone stays where it is.");
+  const r = await api("stop", {}); applyState(r.state); resetPlan(); toast("Stopped. Your iPhone stays where it is.");
 });
 
 /* ---------- state ---------- */
@@ -454,6 +730,8 @@ function applyState(s) {
     if (was !== s.mode && s.mode === "travel") map.fitBounds(routeAll.getBounds(), { padding: [80, 80] });
   } else if (["travel", "paused"].includes(was)) { routeDone.setLatLngs([]); drawPlan(); }
   if (s.message) toast(s.message);
+  if (s.mode !== "real") realMark.remove();
+  updateWhere();
 }
 async function pollState() {
   try { applyState(await api("state")); } catch {}
@@ -461,24 +739,64 @@ async function pollState() {
 }
 
 /* ---------- devices + setup ---------- */
-async function pollDevices() {
+let devT, settings = {}, ready = new Set(), skipped = new Set(), known = null, lastInfo = null, lastList = [];
+const idTail = d => "…" + String(d.udid).replace(/[^0-9a-z]/gi, "").slice(-4).toUpperCase();
+function devLabel(d, list) {
+  const same = (list || lastList).filter(x => x.name === d.name).length > 1;
+  return same ? `${d.name} (${idTail(d)})` : d.name;
+}
+async function selectDevice(d) {
+  if ((d && d.udid) !== (device && device.udid)) await api("select", { udid: d ? d.udid : "" }).catch(() => {});
+  device = d;
+}
+function needsGuide(d) { return d && !ready.has(d.udid) && !skipped.has(d.udid); }
+
+async function pollDevices(fromWizard) {
   try {
     const r = await api("devices");
     $("ver").textContent = "v" + r.version; $("demoBadge").hidden = !r.demo;
-    const list = r.devices;
-    $("devSelect").hidden = list.length < 2;
-    $("devSelect").innerHTML = list.map(d => `<option value="${esc(d.udid)}">${esc(d.name)}</option>`).join("");
-    let d = list.find(x => device && x.udid === device.udid) || list[0] || null;
-    if (d) $("devSelect").value = d.udid;
-    if ((d && d.udid) !== (device && device.udid)) await api("select", { udid: d ? d.udid : "" }).catch(() => {});
-    device = d;
-    renderDevice(d, r);
+    const list = r.devices; lastInfo = r; lastList = list;
+    // a phone that wasn't connected a moment ago and was never set up here takes over
+    const fresh = known ? list.find(x => !known.has(x.udid) && !ready.has(x.udid)) : list.find(x => !ready.has(x.udid));
+    let d = fresh || list.find(x => device && x.udid === device.udid) || list.find(x => ready.has(x.udid)) || list[0] || null;
+    if (fresh && known) toast(`New iPhone connected: ${devLabel(fresh, list)}. Let's set it up.`);
+    known = new Set(list.map(x => x.udid));
+    await selectDevice(d);
+    renderDevice(d, r); renderPicker(list);
+    if (!wiz.open && !fromWizard) {
+      if (needsGuide(d)) wizOpen(true);
+      else if (!d && !settings.onboarded && !skipped.has("none")) wizOpen(true);   // very first launch, nothing plugged in yet
+    }
+    wizUpdate(d, r);
   } catch {
     $("devName").textContent = "SpoofMe's background service stopped"; $("devSub").textContent = "Quit and reopen the app";
   }
-  setTimeout(pollDevices, device ? 5000 : 2500);
+  clearTimeout(devT); devT = setTimeout(pollDevices, wiz.open ? 2000 : device ? 4000 : 2500);
 }
-$("devSelect").onchange = async () => { device = null; await api("select", { udid: $("devSelect").value }); };
+function renderPicker(list) {
+  $("devSwitch").hidden = list.length < 2;
+  if (list.length < 2) { $("devList").hidden = true; $("devSwitch").setAttribute("aria-expanded", "false"); return; }
+  $("devCount").textContent = `${list.length} iPhones connected`;
+  $("devList").innerHTML = list.map(x => {
+    const ok = ready.has(x.udid);
+    return `<button class="dev-opt ${device && x.udid === device.udid ? "sel" : ""}" role="option" data-udid="${esc(x.udid)}" aria-selected="${device && x.udid === device.udid}">
+      <span class="dot ${ok ? "on" : "warn"}"></span>
+      <span><b>${esc(devLabel(x, list))}</b><small>${x.ios ? "iOS " + esc(x.ios) : "Not trusted yet"} · ${x.connection === "Network" ? "Wi-Fi" : "Cable"} · ID ${idTail(x)}</small></span>
+      <span class="tag ${ok ? "ok" : "todo"}">${ok ? "Ready" : "Needs setup"}</span></button>`;
+  }).join("");
+}
+$("devSwitch").onclick = () => {
+  const open = $("devList").hidden; $("devList").hidden = !open; $("devSwitch").setAttribute("aria-expanded", String(open));
+};
+$("devList").addEventListener("click", async e => {
+  const b = e.target.closest(".dev-opt"); if (!b) return;
+  const d = lastList.find(x => x.udid === b.dataset.udid); if (!d) return;
+  await selectDevice(d);
+  $("devList").hidden = true; $("devSwitch").setAttribute("aria-expanded", "false");
+  renderDevice(d, lastInfo); renderPicker(lastList);
+  toast(`Now using ${devLabel(d)}.`);
+  if (!ready.has(d.udid)) { skipped.delete(d.udid); wizOpen(); }
+});
 
 function renderDevice(d, info) {
   const steps = [];
@@ -486,14 +804,14 @@ function renderDevice(d, info) {
     $("devName").textContent = "No iPhone connected"; $("devDot").className = "dot"; $("devSub").textContent = "Plug it in with a data cable";
     steps.push({ done: false, t: "Connect your iPhone", p: info.platform === "Windows" ? "Use a data cable and unlock it. Windows also needs Apple Devices from the Microsoft Store." : "Use a data cable, unlock it and tap Trust if it asks." });
   } else {
-    $("devName").textContent = d.name;
+    $("devName").textContent = devLabel(d);
     const devOk = d.developerMode !== false;
     $("devDot").className = "dot " + (devOk ? "on" : "warn");
-    $("devSub").textContent = `iOS ${d.ios || "?"} · ${d.connection === "Network" ? "Wi-Fi" : "USB"}` + (devOk ? " · Ready" : "");
+    $("devSub").textContent = `iOS ${d.ios || "?"} · ${d.connection === "Network" ? "Wi-Fi" : "Cable"}` + (devOk ? " · Ready" : "");
     steps.push({ done: true, t: "iPhone connected" });
     if (!devOk) steps.push({ done: false, t: "Turn on Developer Mode", p: "Settings › Privacy & Security › Developer Mode. Your iPhone restarts, then tap Turn On.",
       links: [["reveal", "Don't see it? Show it"], ["recheck", "I've turned it on"]] });
-    if (d.needsTunnel && !info.admin) steps.push({ done: false, t: info.platform === "Windows" ? "Run as administrator" : "Approve once",
+    if (d.needsTunnel && !info.admin && !info.tunnel) steps.push({ done: false, t: info.platform === "Windows" ? "Run as administrator" : "Approve once",
       p: info.platform === "Windows" ? "iOS 17 and later need admin rights. Close SpoofMe, right-click it and choose Run as administrator." : "iOS 17 and later need your Mac password the first time you set a location." });
   }
   const showSteps = steps.some(s => !s.done);
@@ -511,7 +829,147 @@ $("setup").addEventListener("click", async e => {
 $("quitBtn").onclick = async () => { await api("quit", {}).catch(() => {}); document.body.innerHTML = '<p style="margin:auto;color:#8B8B96">SpoofMe has quit. You can close this tab.</p>'; };
 $("helpBtn").onclick =() => toast("Keep SpoofMe open and your iPhone connected to hold the location. Use real location, or restart your iPhone, to go back.");
 
-pollDevices(); pollState();
+/* ---------- first-time setup guide ---------- */
+const ART = {
+  plug: `<svg class="wart" viewBox="0 0 120 160"><rect class="ph" x="36" y="8" width="48" height="92" rx="10"/><rect class="scr" x="41" y="16" width="38" height="76" rx="5"/>
+    <path class="cable" d="M60 100 V122 Q60 136 46 136 H24"/><rect x="6" y="128" width="22" height="16" rx="3" fill="#3A3A44"/>
+    <g class="pulse"><circle cx="60" cy="54" r="12" fill="none" stroke="#8BF0C8" stroke-width="2"/></g><circle cx="60" cy="54" r="5" class="mint"/></svg>`,
+  trust: `<svg class="wart" viewBox="0 0 120 160"><rect class="ph" x="26" y="6" width="68" height="132" rx="12"/><rect class="scr" x="32" y="16" width="56" height="112" rx="6"/>
+    <rect x="37" y="46" width="46" height="46" rx="7" fill="#26262E"/><rect x="43" y="54" width="34" height="4" rx="2" fill="#8B8B96"/><rect x="47" y="62" width="26" height="3" rx="1.5" fill="#4A4A55"/>
+    <g class="tap"><rect x="42" y="74" width="36" height="12" rx="4" class="mint"/></g></svg>`,
+  devmode: `<svg class="wart" viewBox="0 0 120 160"><rect class="ph" x="26" y="6" width="68" height="132" rx="12"/><rect class="scr" x="32" y="16" width="56" height="112" rx="6"/>
+    <rect x="37" y="30" width="46" height="8" rx="3" fill="#26262E"/><rect x="37" y="44" width="46" height="8" rx="3" fill="#26262E"/>
+    <rect x="37" y="62" width="46" height="18" rx="5" fill="#26262E"/><rect x="41" y="69" width="18" height="4" rx="2" fill="#8B8B96"/>
+    <rect class="toggle-bg" x="62" y="65" width="17" height="11" rx="5.5" fill="#3A3A44"/><circle class="toggle-k" cx="67.5" cy="70.5" r="4" fill="#fff"/>
+    <rect x="37" y="88" width="46" height="8" rx="3" fill="#26262E"/></svg>`,
+  connect: `<svg class="wart" viewBox="0 0 120 160"><g class="pulse"><circle cx="60" cy="74" r="40" fill="none" stroke="#8BF0C8" stroke-width="2"/></g>
+    <rect x="40" y="66" width="40" height="34" rx="7" class="mint"/><path d="M48 66 V56 a12 12 0 0 1 24 0 V66" fill="none" stroke="#8BF0C8" stroke-width="5"/><circle cx="60" cy="82" r="4" fill="#062018"/></svg>`,
+  done: `<svg class="wart" viewBox="0 0 120 120"><g class="pulse" style="transform-origin:60px 60px"><circle cx="60" cy="60" r="34" fill="none" stroke="#8BF0C8" stroke-width="2"/></g>
+    <path transform="translate(44 26) scale(2.6)" d="M12 2.5c-4.4 0-8 3.4-8 7.8C4 16 12 23 12 23s8-7 8-12.7c0-4.4-3.6-7.8-8-7.8z" class="ghost" style="stroke-width:1"/>
+    <path transform="translate(28 34) scale(2.6)" d="M12 2.5c-4.4 0-8 3.4-8 7.8C4 16 12 23 12 23s8-7 8-12.7c0-4.4-3.6-7.8-8-7.8z" class="mint"/><circle cx="59.2" cy="60.8" r="7.5" fill="#16161B"/></svg>`,
+};
+const wiz = { open: false, shown: null, info: null, dev: null, connecting: false, advanceT: null };
+const isWin = () => wiz.info && wiz.info.platform === "Windows";
+function wizSteps(d) { const s = ["plug", "trust", "devmode"]; if (!d || !d.trusted || d.needsTunnel) s.push("connect"); return s; }
+function wizTarget(d, info) {
+  if (!d) return "plug";
+  if (!d.trusted) return "trust";
+  if (d.developerMode === false) return "devmode";
+  if (d.needsTunnel && !info.tunnel) return "connect";
+  return "done";
+}
+function wizContent(k) {
+  const win = isWin();
+  if (k === "plug") return { t: "Plug in your iPhone", body: `
+      <p>Connect your iPhone to this ${win ? "PC" : "Mac"} with a cable, then <b>unlock it</b>.</p>
+      <p class="note">Use a cable that can <b>transfer data</b>. Some charging-only cables won't work.${win ? "<br>Windows also needs <b>Apple Devices</b> (free in the Microsoft Store) so it can see iPhones." : ""}</p>`,
+      wait: "Waiting for your iPhone…", ok: "iPhone found!" };
+  if (k === "trust") return { t: "Tap “Trust” on your iPhone", body: `
+      <ol><li>Unlock your iPhone and look for <b>“Trust This Computer?”</b></li><li>Tap <b>Trust</b>.</li><li>Enter your iPhone passcode.</li></ol>
+      <p class="note">Don't see the message? Unplug the cable, plug it back in, and unlock your iPhone.</p>`,
+      wait: "Waiting for you to tap Trust…", ok: "Trusted!" };
+  if (k === "devmode") return { t: "Turn on Developer Mode", body: `
+      <ol><li>On your iPhone, open <b>Settings › Privacy & Security</b>.</li><li>Scroll to the bottom and tap <b>Developer Mode</b>.</li>
+      <li>Switch it on and tap <b>Restart</b>.</li><li>After the restart, unlock and tap <b>Turn On</b>.</li></ol>
+      <div class="actions"><button class="btn ghost" data-wact="reveal">I can't find Developer Mode</button></div>`,
+      wait: "Waiting for Developer Mode…", ok: "Developer Mode is on!" };
+  if (k === "connect") {
+    if (win && !wiz.info.admin) return { t: "Open SpoofMe as administrator", body: `
+      <p>Newer iPhones need SpoofMe to run with administrator rights on Windows.</p>
+      <ol><li>Close SpoofMe.</li><li>Right-click the SpoofMe icon and choose <b>Run as administrator</b>.</li><li>Click <b>Yes</b> when Windows asks.</li></ol>`,
+      wait: "SpoofMe isn't running as administrator yet.", ok: "Connected!" };
+    return { t: "Allow the connection", body: `
+      <p>Newer iPhones need a secure connection. ${win ? "Windows" : "Your Mac"} will ask ${win ? "for permission" : "for your <b>Mac password</b>"}. You only do this once.</p>
+      <div class="actions"><button class="btn primary" data-wact="connect">Allow connection</button></div>`,
+      wait: "Click Allow connection to continue.", ok: "Connected!" };
+  }
+  return { t: "You're all set", body: `
+      <p>Search a place or click the map, then press <b>Set location</b>. Your iPhone moves there.</p>
+      <p class="note">Keep SpoofMe open and your iPhone connected to hold the location. Press <b>Use real location</b> to go back.</p>` };
+}
+function wizRender(k) {
+  wiz.shown = k;
+  const steps = wizSteps(wiz.dev), i = steps.indexOf(k), n = steps.length;
+  $("wizCount").textContent = k === "done" ? "Ready" : `Step ${i + 1} of ${n}`;
+  $("wizDots").innerHTML = steps.map((_, j) => `<i class="${k === "done" || j < i ? "done" : j === i ? "now" : ""}"></i>`).join("");
+  const c = wizContent(k);
+  $("wizStage").innerHTML = `<div class="wstep ${k === "done" ? "done-big" : ""}">${ART[k]}<div><h2 id="wizTitle">${c.t}</h2>${c.body}</div></div>`;
+  $("wizCheck").hidden = k === "done"; $("wizSkip").hidden = k === "done";
+  $("wizNext").hidden = k !== "done"; $("wizNext").textContent = "Start using SpoofMe";
+  if (k === "done") wizStatus("ok", "Your iPhone is ready.");
+  else wizStatus("wait", c.wait);
+}
+function wizStatus(kind, text) {
+  const el = $("wizStatus");
+  el.className = "wiz-status " + (kind === "ok" ? "ok" : kind === "err" ? "err" : "");
+  el.innerHTML = (kind === "wait" ? '<span class="spin"></span>' : `<span class="wiz-ic">${kind === "ok" ? "✓" : "!"}</span>`) + `<span>${text}</span>`;
+}
+function wizUpdate(d, info) {
+  if ((d && d.udid) !== wiz.udid) {        // guide follows the selected iPhone
+    wiz.udid = d && d.udid; wiz.shown = null; clearTimeout(wiz.advanceT); wiz.advanceT = null;
+  }
+  wiz.dev = d; wiz.info = info;
+  const tag = $("wizDev");
+  if (d) { tag.hidden = false; tag.innerHTML = `Setting up <b>${esc(devLabel(d))}</b>${ready.has(d.udid) ? "" : '<span class="new">New</span>'}`; }
+  else tag.hidden = true;
+  if (!wiz.open || wiz.connecting) return;
+  const target = wizTarget(d, info), order = [...wizSteps(d), "done"];
+  if (!wiz.shown) return wizRender(target);
+  const ti = order.indexOf(target), si = order.indexOf(wiz.shown);
+  if (si < 0) return wizRender(target);
+  if (wiz.shown === "done") return;       // finished: stay on "You're all set"
+  if (ti > si && !wiz.advanceT) {          // this step is done: say so, then move on
+    wizStatus("ok", wizContent(wiz.shown).ok || "Done!");
+    wiz.advanceT = setTimeout(() => { wiz.advanceT = null; wizRender(wizTarget(wiz.dev, wiz.info)); }, 1100);
+  } else if (ti < si && !wiz.advanceT) {   // something came undone (e.g. unplugged): step back
+    wizRender(target);
+    if (target === "plug") wizStatus("err", "Your iPhone disconnected. Plug it back in and unlock it.");
+  }
+}
+function wizOpen(fromPoll) {
+  wiz.open = true; wiz.shown = null; $("wiz").hidden = false;
+  wizUpdate(device, lastInfo || { tunnel: false, admin: false, platform: "" });
+  if (!wiz.shown) wizRender("plug");
+  if (!fromPoll) { clearTimeout(devT); pollDevices(true); }
+}
+function wizClose(finished) {
+  wiz.open = false; $("wiz").hidden = true; clearTimeout(wiz.advanceT); wiz.advanceT = null;
+  const id = wiz.dev && wiz.dev.udid;
+  if (finished) {
+    if (id) ready.add(id);
+    settings.onboarded = true; settings.readyDevices = [...ready];
+    api("settings", { onboarded: true, readyDevices: settings.readyDevices }).catch(() => {});
+    if (lastList.length) renderPicker(lastList);
+  } else skipped.add(id || "none");
+}
+$("wizCheck").onclick = () => busy($("wizCheck"), "Checking…", async () => {
+  const r = await api("check", {});
+  const list = r.devices; lastInfo = r; lastList = list;
+  const d = list.find(x => device && x.udid === device.udid) || list.find(x => !ready.has(x.udid)) || list[0] || null;
+  await selectDevice(d); renderDevice(d, r); renderPicker(list); wizUpdate(d, r);
+  if (wizTarget(d, r) === wiz.shown) wizStatus("err", {
+    plug: "Still no iPhone. Try another cable or USB port, and make sure it's unlocked.",
+    trust: "Not trusted yet. Unplug, plug back in, unlock, and tap Trust.",
+    devmode: "Developer Mode is still off. After turning it on, your iPhone restarts: unlock it and tap Turn On.",
+    connect: isWin() && !r.admin ? "Still not running as administrator." : "Not connected yet. Click Allow connection." }[wiz.shown] || "Checked.");
+});
+$("wizNext").onclick = () => wizClose(true);
+$("wizSkip").onclick = () => wizClose(false);
+$("guideBtn").onclick = wizOpen;
+$("wizStage").addEventListener("click", async e => {
+  const b = e.target.closest("[data-wact]"); if (!b) return;
+  if (b.dataset.wact === "reveal") {
+    busy(b, "Working…", async () => { await api("devmode/reveal", {}); wizStatus("ok", "Done: Developer Mode now shows in Settings › Privacy & Security."); });
+  } else if (b.dataset.wact === "connect") {
+    wiz.connecting = true; wizStatus("wait", isWin() ? "Connecting…" : "Enter your Mac password in the box that appears…");
+    try { await api("connect", {}); wiz.connecting = false; wizStatus("ok", "Connected!");
+      wiz.advanceT = setTimeout(() => { wiz.advanceT = null; wizRender("done"); }, 1100);
+    } catch (err) { wiz.connecting = false; wizStatus("err", err.message); }
+  }
+});
+
+api("settings").then(s => { settings = s || {}; ready = new Set(settings.readyDevices || []); })
+  .catch(() => {}).finally(() => { pollDevices(); pollState(); });
 };
 </script>
 </body>
