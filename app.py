@@ -17,6 +17,7 @@ import os
 import platform
 import shutil
 import socket
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -47,7 +48,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "--selftest":
     import importlib
     out = open(os.environ.get("SPOOFME_OUT", os.devnull), "w", encoding="utf-8")
     failed = 0
-    for mod in ["flask", "webview", "pymobiledevice3.__main__", "pymobiledevice3.cli.usbmux",
+    for mod in ["certifi", "flask", "webview", "pymobiledevice3.__main__", "pymobiledevice3.cli.usbmux",
                 "pymobiledevice3.cli.developer", "pymobiledevice3.cli.mounter",
                 "pymobiledevice3.cli.remote", "pymobiledevice3.cli.amfi"]:
         try:
@@ -65,6 +66,19 @@ if len(sys.argv) > 1 and sys.argv[1] == "--selftest":
     sys.exit(1 if failed else 0)
 
 from flask import Flask, jsonify, request, send_from_directory  # noqa: E402
+
+# Python from python.org (and apps built with it) ships without trusted certificates,
+# so every https request fails. Use certifi's list, which is bundled with the app.
+try:
+    import certifi
+    SSL_CTX = ssl.create_default_context(cafile=certifi.where())
+except Exception:  # noqa: BLE001
+    SSL_CTX = ssl.create_default_context()
+
+
+def fetch(req, timeout):
+    """urlopen with working certificates."""
+    return urllib.request.urlopen(req, timeout=timeout, context=SSL_CTX)
 
 APP_NAME = "SpoofMe"
 VERSION = "1.0.0"
@@ -204,17 +218,26 @@ def list_devices():
         raw = json.loads(out[out.index("["):])
     except json.JSONDecodeError:
         return []
-    devices, seen = [], set()
+    devices, seen = [], {}
     for d in raw:
         udid = d.get("UniqueDeviceID") or d.get("Identifier") or d.get("SerialNumber") or ""
-        if not udid or udid in seen:
+        if not udid:
             continue
-        seen.add(udid)
+        # one iPhone on both cable and Wi-Fi shows up twice: keep one entry, preferring the cable
+        if udid in seen:
+            if d.get("ConnectionType") == "USB" and devices[seen[udid]]["connection"] != "USB":
+                devices.pop(seen[udid])
+                seen = {x["udid"]: i for i, x in enumerate(devices)}
+            else:
+                continue
+        seen[udid] = len(devices)
         devices.append({
             "udid": udid,
             "name": d.get("DeviceName", "iPhone"),
             "ios": d.get("ProductVersion", ""),
             "connection": d.get("ConnectionType", "USB"),
+            "trusted": bool(d.get("ProductVersion")),
+            "model": d.get("ProductType", ""),
         })
     return devices
 
@@ -228,6 +251,8 @@ def developer_mode_on(udid):
         return True
     if "false" in text:
         return False
+    if any(w in text for w in ("pair", "trust", "password protected", "passcode")):
+        return "untrusted"
     return None  # unknown (older iOS has no such setting)
 
 
@@ -319,7 +344,7 @@ def fetch_route(waypoints, profile):
                "?overview=full&geometries=geojson")
         try:
             req = urllib.request.Request(url, headers={"User-Agent": f"{APP_NAME}/{VERSION}"})
-            with urllib.request.urlopen(req, timeout=12) as r:
+            with fetch(req, 12) as r:
                 data = json.load(r)
             if data.get("code") == "Ok" and data["routes"]:
                 path = [(lat, lon) for lon, lat in data["routes"][0]["geometry"]["coordinates"]]
@@ -427,10 +452,10 @@ class Engine:
             if not ok:
                 return False, msg
         if self.device["udid"] not in self.mounted:
-            code, out, err = run("mounter", "auto-mount", *self.target(), timeout=180)
-            text = (out + err).lower()
-            if code != 0 and "already mounted" not in text:
-                return False, friendly_error(out + err)
+            # Newer iOS versions often don't need this step, so a failure here is not fatal:
+            # if the location service really needs it, start_proc reports that error instead.
+            code, out, err = run("mounter", "auto-mount", *self.target(), timeout=120)
+            self.mount_error = "" if code == 0 or "already mounted" in (out + err).lower() else (out + err)
             self.mounted.add(self.device["udid"])
         return True, ""
 
@@ -444,7 +469,11 @@ class Engine:
             if proc.poll() is not None:
                 break
         if proc.poll() not in (None, 0):
-            return False, friendly_error(_read(proc.log_path))
+            log = _read(proc.log_path)
+            self.mounted.discard(self.device["udid"])  # try the preparation step again next time
+            if getattr(self, "mount_error", ""):
+                log = self.mount_error + "\n" + log
+            return False, friendly_error(log)
         self.proc = proc
         return True, ""
 
@@ -645,13 +674,69 @@ def api_devices():
         device_cache["devices"] = list_devices()
         device_cache["at"] = now
     devices = device_cache["devices"]
+    any_modern = False
     for d in devices:
-        if d["udid"] not in device_cache["devmode"]:
-            device_cache["devmode"][d["udid"]] = developer_mode_on(d["udid"])
-        d["developerMode"] = device_cache["devmode"][d["udid"]]
+        cached = device_cache["devmode"].get(d["udid"])
+        # "on" never changes back by itself; anything else is re-checked every few seconds
+        just_trusted = cached is not None and cached[0] == "untrusted" and d["trusted"]
+        if cached is None or just_trusted or (cached[0] is not True and now - cached[1] > 4):
+            cached = (developer_mode_on(d["udid"]) if d["trusted"] else "untrusted", now)
+            device_cache["devmode"][d["udid"]] = cached
+        dm = cached[0]
+        d["trusted"] = d["trusted"] and dm != "untrusted"
+        d["developerMode"] = dm if dm in (True, False) else None
         d["needsTunnel"] = major(d["ios"]) >= 17
+        any_modern = any_modern or d["needsTunnel"]
+        # keep the selected iPhone's details current (its iOS version is unknown until it's trusted)
+        if engine.device and engine.device["udid"] == d["udid"] and engine.device.get("ios") != d["ios"]:
+            engine.device = dict(d)
     return jsonify({"devices": devices, "admin": is_admin() or DEMO, "platform": platform.system(),
-                    "demo": DEMO, "version": VERSION, "tunnel": tunnel.running() if DEMO else None})
+                    "demo": DEMO, "version": VERSION,
+                    "tunnel": True if DEMO else (tunnel.running() if any_modern else None)})
+
+
+@app.post("/api/check")
+def api_check():
+    """'Check again': forget everything cached about the iPhone and look afresh."""
+    device_cache["devmode"].clear()
+    device_cache["at"] = 0
+    return api_devices()
+
+
+@app.post("/api/connect")
+def api_connect():
+    """Setup guide's last step: open the secure connection iOS 17+ needs (asks for the password once)."""
+    if not engine.device:
+        return fail("Connect your iPhone first.")
+    if DEMO or major(engine.device["ios"]) < 17:
+        return jsonify({"ok": True})
+    ok, msg = tunnel.ensure()
+    return jsonify({"ok": True}) if ok else fail(msg, 500)
+
+
+SETTINGS_FILE = os.path.join(config_dir(), "settings.json")
+
+
+def load_settings():
+    try:
+        with open(SETTINGS_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+@app.get("/api/settings")
+def api_settings():
+    return jsonify(load_settings())
+
+
+@app.post("/api/settings")
+def api_settings_save():
+    s = load_settings()
+    s.update({k: v for k, v in (request.get_json(force=True) or {}).items() if k in ("onboarded", "readyDevices")})
+    with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
+        json.dump(s, f)
+    return jsonify({"ok": True, **s})
 
 
 @app.post("/api/select")
@@ -795,6 +880,126 @@ def api_places_delete(index):
     return jsonify({"ok": True, "places": places})
 
 
+# ---------------------------------------------------------------------------
+# Map tiles: fetched through the app so it can switch sources if one stops working.
+# None of these need an API key.
+# ---------------------------------------------------------------------------
+TILE_SOURCES = [
+    {"id": "esri-dark", "dark": True, "max": 16,
+     "url": "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+     "attr": "Tiles © Esri, HERE, Garmin, © OpenStreetMap contributors"},
+    {"id": "osm", "dark": False, "max": 19,
+     "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+     "attr": "© OpenStreetMap contributors"},
+]
+tiles = {"source": None, "cache": {}, "lock": threading.Lock()}
+
+
+def _get_tile(src, z, x, y):
+    req = urllib.request.Request(src["url"].format(z=z, x=x, y=y),
+                                 headers={"User-Agent": f"{APP_NAME}/{VERSION} (desktop app)"})
+    with fetch(req, 10) as r:
+        kind = r.headers.get("Content-Type", "")
+        if r.status != 200 or not kind.startswith("image/"):
+            raise ValueError("not an image")
+        return r.read(), kind
+
+
+def tile_source():
+    """Pick the first source that answers with a real image, once per run."""
+    with tiles["lock"]:
+        if tiles["source"] is None:
+            for src in TILE_SOURCES:
+                try:
+                    _get_tile(src, 2, 2, 1)
+                    tiles["source"] = src  # remember only a source that worked
+                    break
+                except Exception:
+                    continue
+        return tiles["source"] or TILE_SOURCES[-1]
+
+
+@app.get("/api/map")
+def api_map():
+    src = tile_source()
+    return jsonify({"attribution": src["attr"], "dark": src["dark"], "maxNativeZoom": src["max"]})
+
+
+@app.get("/tiles/<int:z>/<int:x>/<int:y>.png")
+def map_tile(z, x, y):
+    src = tile_source()
+    if not (0 <= z <= src["max"]) or not (0 <= x < 2 ** z) or not (0 <= y < 2 ** z):
+        return "", 404
+    key = (src["id"], z, x, y)
+    hit = tiles["cache"].get(key)
+    if hit is None:
+        try:
+            hit = _get_tile(src, z, x, y)
+        except Exception:
+            return "", 502
+        if len(tiles["cache"]) > 3000:
+            tiles["cache"].clear()
+        tiles["cache"][key] = hit
+    data, kind = hit
+    resp = app.response_class(data, mimetype=kind)
+    resp.headers["Cache-Control"] = "max-age=604800"
+    return resp
+
+
+place_names = {}
+
+
+@app.get("/api/reverse")
+def api_reverse():
+    """Short place name for coordinates, e.g. 'Manhattan, New York'."""
+    try:
+        lat, lon = coords(request.args)
+    except (KeyError, TypeError, ValueError):
+        return fail("Invalid place.")
+    key = (round(lat, 3), round(lon, 3))
+    if key not in place_names:
+        url = "https://nominatim.openstreetmap.org/reverse?" + urllib.parse.urlencode(
+            {"format": "json", "lat": lat, "lon": lon, "zoom": 14, "accept-language": "en"})
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": f"{APP_NAME}/{VERSION}"})
+            with fetch(req, 10) as r:
+                a = json.load(r).get("address", {})
+        except Exception:  # noqa: BLE001
+            return jsonify({"name": None})
+        local = a.get("suburb") or a.get("neighbourhood") or a.get("city_district") or a.get("town") or a.get("village")
+        city = a.get("city") or a.get("town") or a.get("state_district") or a.get("county") or a.get("state")
+        parts = [x for x in (local, city) if x] or [a.get("country")]
+        if local and city and local == city:
+            parts = [city, a.get("country")]
+        place_names[key] = ", ".join(dict.fromkeys(x for x in parts if x)) or None
+    return jsonify({"name": place_names[key]})
+
+
+whereami_cache = {}
+
+
+@app.get("/api/whereami")
+def api_whereami():
+    """Approximate real location of this computer from its internet address."""
+    if "result" not in whereami_cache:
+        result = None
+        for url in ("https://ipwho.is/", "https://ipapi.co/json/"):
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": f"{APP_NAME}/{VERSION}"})
+                with fetch(req, 8) as r:
+                    d = json.load(r)
+                lat, lon = float(d["latitude"]), float(d["longitude"])
+                result = {"lat": lat, "lon": lon,
+                          "name": ", ".join(x for x in (d.get("city"), d.get("country") or d.get("country_name")) if x)}
+                break
+            except Exception:  # noqa: BLE001
+                continue
+        if result is None:
+            return jsonify({"ok": False}), 502
+        whereami_cache["result"] = result
+    return jsonify({"ok": True, **whereami_cache["result"]})
+
+
 @app.get("/api/search")
 def api_search():
     q = request.args.get("q", "").strip()
@@ -803,11 +1008,11 @@ def api_search():
     url = "https://nominatim.openstreetmap.org/search?" + urllib.parse.urlencode({"format": "json", "limit": 6, "q": q})
     try:
         req = urllib.request.Request(url, headers={"User-Agent": f"{APP_NAME}/{VERSION}"})
-        with urllib.request.urlopen(req, timeout=10) as r:
+        with fetch(req, 10) as r:
             data = json.load(r)
         return jsonify({"results": [{"name": d["display_name"], "lat": float(d["lat"]), "lon": float(d["lon"])} for d in data]})
-    except Exception:
-        return fail("Search isn't available right now. Check your internet connection.", 502)
+    except Exception as e:  # noqa: BLE001
+        return fail(f"Search isn't available right now ({type(e).__name__}: {str(e)[:120]}).", 502)
 
 
 # ---------------------------------------------------------------------------
