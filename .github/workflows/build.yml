@@ -16,11 +16,12 @@ jobs:
         include:
           - os: windows-latest
             target: windows
-          - os: macos-latest        # Apple Silicon (M1 and newer)
+          - os: macos-15            # Apple Silicon (M1 and newer)
             target: AppleSilicon
           - os: macos-15-intel      # Intel Macs
             target: Intel
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash
@@ -54,22 +55,55 @@ jobs:
           curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js -o static/vendor/leaflet.js
           curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css -o static/vendor/leaflet.css
 
+      - name: Find every library pymobiledevice3 needs
+        run: |
+          cat > find_deps.py <<'EOF'
+          # Lists pymobiledevice3 and everything it depends on, so the build packs
+          # each one completely: code, data files and version info.
+          import importlib.metadata as md, re
+          from packaging.requirements import Requirement
+          SKIP = {"tests", "test", "docs", "examples", "__pycache__", "benchmarks"}
+          seen, todo, args = set(), ["pymobiledevice3", "pywebview", "flask", "certifi"], []
+          while todo:
+              name = todo.pop()
+              key = re.sub(r"[-_.]+", "-", name).lower()
+              if key in seen:
+                  continue
+              seen.add(key)
+              try:
+                  dist = md.distribution(name)
+              except md.PackageNotFoundError:
+                  continue
+              args.append("--copy-metadata=" + dist.metadata["Name"])
+              tops = (dist.read_text("top_level.txt") or "").split()
+              if not tops:
+                  tops = {f.parts[0].removesuffix(".py") for f in (dist.files or [])
+                          if not f.parts[0].endswith((".dist-info", ".data", ".pth"))}
+              for t in tops:
+                  if t.isidentifier() and t not in SKIP:
+                      args.append("--collect-all=" + t)
+              for req in dist.requires or []:
+                  r = Requirement(req)
+                  if r.marker and not r.marker.evaluate({"extra": ""}):
+                      continue
+                  todo.append(r.name)
+          print(" ".join(sorted(set(args))))
+          EOF
+          python find_deps.py > pyi_args.txt
+          echo "Packing these libraries:"; tr ' ' '\n' < pyi_args.txt | grep collect-all | sed 's/--collect-all=/  /'
+
       - name: Build Windows app
         if: matrix.target == 'windows'
         run: |
-          EXTRA=""
-          python -c "import pytun_pmd3" 2>/dev/null && EXTRA="--collect-all pytun_pmd3"
           pyinstaller --noconfirm --windowed --uac-admin --name SpoofMe --icon assets/icon.ico \
-            --add-data "static;static" --collect-all pymobiledevice3 --collect-all webview \
-            --recursive-copy-metadata pymobiledevice3 $EXTRA app.py
+            --add-data "static;static" $(cat pyi_args.txt) app.py
 
       - name: Build Mac app
         if: matrix.target != 'windows'
         run: |
           pyinstaller --noconfirm --windowed --name SpoofMe --icon assets/icon.icns \
             --osx-bundle-identifier com.spoofme.app \
-            --add-data "static:static" --collect-all pymobiledevice3 --collect-all webview \
-            --recursive-copy-metadata pymobiledevice3 app.py
+            --add-data "static:static" $(cat pyi_args.txt) app.py
           codesign --force --deep --sign - dist/SpoofMe.app
 
       - name: Check the packaged app works
