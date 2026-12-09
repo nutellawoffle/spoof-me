@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SpoofMe</title>
-<link rel="stylesheet" href="vendor/leaflet.css" onerror="this.onerror=null;this.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'">
+<link rel="stylesheet" href="vendor/maplibre-gl.css" onerror="this.onerror=null;this.href='https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css'">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -119,12 +119,18 @@
 
   /* map */
   main { position: relative; min-width: 0; }
-  #map { position: absolute; inset: 0; background: #0D0D10; }
-  .leaflet-container { font-family: "Geist", sans-serif; }
-  .tint-dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.82) contrast(.9) saturate(.5); }
-  .leaflet-control-attribution { background: rgba(9,9,11,.7) !important; color: var(--muted) !important; }
-  .leaflet-control-attribution a { color: var(--muted) !important; }
-  .leaflet-bar a { background: var(--raise) !important; color: var(--text) !important; border-color: var(--line) !important; }
+  #map { position: absolute; inset: 0; background: #0E0E13; }
+  .maplibregl-map { font-family: "Geist", sans-serif; }
+  .maplibregl-ctrl-group { background: rgba(15,15,18,.9) !important; border: 1px solid var(--line); border-radius: 12px !important; box-shadow: none !important; overflow: hidden; }
+  .maplibregl-ctrl-group button { width: 38px !important; height: 38px !important; }
+  .maplibregl-ctrl-group button + button { border-top: 1px solid var(--line) !important; }
+  .maplibregl-ctrl-group button:hover { background: var(--raise) !important; }
+  .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(1) opacity(.75); }
+  .maplibregl-ctrl-attrib, .maplibregl-ctrl-attrib.maplibregl-compact-show { background: rgba(9,9,11,.78) !important; color: var(--muted); }
+  .maplibregl-ctrl-attrib a { color: var(--muted) !important; }
+  .maplibregl-ctrl-attrib-button { filter: invert(1) opacity(.6); background-color: transparent !important; }
+  .maplibregl-ctrl-bottom-right .maplibregl-ctrl { margin: 0 14px 14px 0; }
+  .maplibregl-marker { will-change: transform; }
   .pin { position: relative; width: 18px; height: 18px; }
   .pin i { position: absolute; inset: 0; border-radius: 50%; background: var(--mint); border: 3px solid #fff; box-shadow: 0 0 18px rgba(139,240,200,.8); }
   .pin::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--mint); animation: ring 2s var(--ease) infinite; }
@@ -189,8 +195,7 @@
   .recenter:hover { border-color: var(--mint) !important; color: var(--mint); }
   .recenter:active { transform: scale(.94); }
   .recenter svg { width: 18px; height: 18px; }
-  .leaflet-bottom.leaflet-left { margin: 0 0 14px 14px; }
-  .leaflet-bottom.leaflet-left .leaflet-control { margin: 0; }
+  .maplibregl-ctrl-bottom-left .maplibregl-ctrl { margin: 0 0 14px 14px; }
 
   /* travel: Point A / Point B */
   .route-pts { position: relative; display: grid; gap: 8px; margin-bottom: 16px; }
@@ -458,9 +463,9 @@
 (function load(srcs) {
   const s = document.createElement("script"); s.src = srcs[0];
   s.onload = () => window.startApp();
-  s.onerror = () => srcs.length > 1 ? load(srcs.slice(1)) : (window.L = null, window.startApp());
+  s.onerror = () => srcs.length > 1 ? load(srcs.slice(1)) : window.startApp();
   document.head.appendChild(s);
-})(["vendor/leaflet.js", "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"]);
+})(["vendor/maplibre-gl.js", "https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js", "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"]);
 window.startApp = function () {
 const $ = id => document.getElementById(id);
 const api = async (path, body, method) => {
@@ -486,19 +491,175 @@ async function busy(btn, label, fn) {
   try { return await fn(); } catch (e) { if (!e.paywall) toast(e.message, true); } finally { btn.disabled = false; btn.innerHTML = old; }
 }
 
+/* SpoofMe map style: OpenFreeMap vector tiles (free, no key) painted in the SpoofMe palette. */
+function spoofStyle() {
+  const C = {
+    bg: "#0B0B0F", land: "#0E0E13", landuse: "#111118", park: "#11251E", wood: "#0F1F1A",
+    water: "#1A1535", waterLine: "#241D45", building: "#1A1A23", buildingTop: "#1D1D27",
+    minor: "#24242E", minorCase: "#0B0B0F", street: "#302F3C", major: "#423D55",
+    motorway: "#5E4FA3", motorwayGlow: "#A08CFF", rail: "#2A2A35", path: "#2A2A34",
+    border: "#3A3550", label: "#9C9CA8", labelHi: "#EDEDEF", labelHalo: "#0B0B0F",
+    waterLabel: "#6E63A8", mint: "#8BF0C8", violet: "#A08CFF"
+  };
+  const F = ["Noto Sans Regular"], FB = ["Noto Sans Bold"], FI = ["Noto Sans Italic"];
+  const z = (...stops) => ["interpolate", ["exponential", 1.4], ["zoom"], ...stops];
+  const road = (classes) => ["match", ["get", "class"], classes, true, false];
+  return {
+    version: 8,
+    name: "SpoofMe",
+    glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+    sources: {
+      omt: { type: "vector", url: "https://tiles.openfreemap.org/planet" },
+      routeAll: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      routeDone: { type: "geojson", data: { type: "FeatureCollection", features: [] } }
+    },
+    layers: [
+      { id: "bg", type: "background", paint: { "background-color": C.land } },
+      { id: "landuse", type: "fill", source: "omt", "source-layer": "landuse",
+        paint: { "fill-color": C.landuse, "fill-opacity": 0.8 } },
+      { id: "landcover-wood", type: "fill", source: "omt", "source-layer": "landcover",
+        filter: ["in", ["get", "class"], ["literal", ["wood", "forest", "grass", "scrub", "farmland"]]],
+        paint: { "fill-color": C.wood, "fill-opacity": z(4, 0.5, 12, 0.9) } },
+      { id: "park", type: "fill", source: "omt", "source-layer": "park",
+        paint: { "fill-color": C.park, "fill-outline-color": "#16302A" } },
+      { id: "water", type: "fill", source: "omt", "source-layer": "water",
+        paint: { "fill-color": C.water } },
+      { id: "waterway", type: "line", source: "omt", "source-layer": "waterway",
+        paint: { "line-color": C.waterLine, "line-width": z(8, 0.5, 16, 3) } },
+      { id: "aeroway", type: "fill", source: "omt", "source-layer": "aeroway", minzoom: 11,
+        filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": "#15151D" } },
+      { id: "building", type: "fill", source: "omt", "source-layer": "building", minzoom: 13,
+        paint: { "fill-color": C.building, "fill-outline-color": C.buildingTop,
+                 "fill-opacity": z(13, 0, 14.5, 1) } },
+      { id: "path", type: "line", source: "omt", "source-layer": "transportation", minzoom: 14,
+        filter: road(["path", "track"]),
+        paint: { "line-color": C.path, "line-width": z(14, 0.6, 18, 1.6), "line-dasharray": [2, 1.5] } },
+      { id: "rail", type: "line", source: "omt", "source-layer": "transportation", minzoom: 10,
+        filter: road(["rail", "transit"]),
+        paint: { "line-color": C.rail, "line-width": z(10, 0.6, 18, 2) } },
+      { id: "road-minor", type: "line", source: "omt", "source-layer": "transportation", minzoom: 12,
+        filter: road(["minor", "service"]), layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": C.minor, "line-width": z(12, 0.5, 15, 3, 18, 12) } },
+      { id: "road-street", type: "line", source: "omt", "source-layer": "transportation", minzoom: 8,
+        filter: road(["tertiary", "secondary"]), layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": C.street, "line-width": z(8, 0.5, 12, 1.2, 15, 4, 18, 16) } },
+      { id: "road-major", type: "line", source: "omt", "source-layer": "transportation", minzoom: 5,
+        filter: road(["primary", "trunk"]), layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": C.major, "line-width": z(5, 0.5, 10, 1.4, 15, 5, 18, 20) } },
+      { id: "road-motorway-glow", type: "line", source: "omt", "source-layer": "transportation", minzoom: 5,
+        filter: road(["motorway"]), layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": C.motorwayGlow, "line-opacity": 0.12, "line-blur": 4, "line-width": z(5, 2, 10, 6, 16, 24) } },
+      { id: "road-motorway", type: "line", source: "omt", "source-layer": "transportation", minzoom: 4,
+        filter: road(["motorway"]), layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": C.motorway, "line-width": z(4, 0.6, 10, 1.8, 15, 6, 18, 22) } },
+      { id: "boundary-country", type: "line", source: "omt", "source-layer": "boundary",
+        filter: ["all", ["<=", ["get", "admin_level"], 2], ["!=", ["get", "maritime"], 1]],
+        paint: { "line-color": C.border, "line-width": z(2, 0.6, 10, 1.6) } },
+      { id: "boundary-state", type: "line", source: "omt", "source-layer": "boundary", minzoom: 3,
+        filter: ["all", ["==", ["get", "admin_level"], 4], ["!=", ["get", "maritime"], 1]],
+        paint: { "line-color": C.border, "line-width": 0.8, "line-dasharray": [3, 2], "line-opacity": 0.6 } },
+
+      /* trip lines */
+      { id: "route-all", type: "line", source: "routeAll", layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": C.violet, "line-width": 3.5, "line-opacity": 0.6, "line-dasharray": [1.5, 2] } },
+      { id: "route-done-glow", type: "line", source: "routeDone", layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": C.mint, "line-width": 12, "line-opacity": 0.18, "line-blur": 6 } },
+      { id: "route-done", type: "line", source: "routeDone", layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": C.mint, "line-width": 4.5 } },
+
+      /* labels */
+      { id: "water-name", type: "symbol", source: "omt", "source-layer": "water_name",
+        layout: { "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]], "text-font": FI, "text-size": 12, "text-letter-spacing": 0.1 },
+        paint: { "text-color": C.waterLabel, "text-halo-color": C.labelHalo, "text-halo-width": 1 } },
+      { id: "road-name", type: "symbol", source: "omt", "source-layer": "transportation_name", minzoom: 13,
+        layout: { "symbol-placement": "line", "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]], "text-font": F, "text-size": z(13, 10, 18, 14) },
+        paint: { "text-color": "#7C7C88", "text-halo-color": C.labelHalo, "text-halo-width": 1.4 } },
+      { id: "poi", type: "symbol", source: "omt", "source-layer": "poi", minzoom: 15,
+        filter: ["<=", ["get", "rank"], 18],
+        layout: { "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]], "text-font": F, "text-size": 11, "text-max-width": 8 },
+        paint: { "text-color": "#6F6F7B", "text-halo-color": C.labelHalo, "text-halo-width": 1.2 } },
+      { id: "place-minor", type: "symbol", source: "omt", "source-layer": "place", minzoom: 10,
+        filter: ["in", ["get", "class"], ["literal", ["village", "hamlet", "suburb", "neighbourhood", "quarter"]]],
+        layout: { "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]], "text-font": F, "text-size": z(10, 10, 16, 14), "text-max-width": 8 },
+        paint: { "text-color": C.label, "text-halo-color": C.labelHalo, "text-halo-width": 1.4 } },
+      { id: "place-town", type: "symbol", source: "omt", "source-layer": "place", minzoom: 7,
+        filter: ["==", ["get", "class"], "town"],
+        layout: { "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]], "text-font": F, "text-size": z(7, 11, 14, 16) },
+        paint: { "text-color": "#C4C4CE", "text-halo-color": C.labelHalo, "text-halo-width": 1.5 } },
+      { id: "place-city", type: "symbol", source: "omt", "source-layer": "place", minzoom: 3,
+        filter: ["==", ["get", "class"], "city"],
+        layout: { "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]], "text-font": FB, "text-size": z(3, 11, 8, 15, 14, 20) },
+        paint: { "text-color": C.labelHi, "text-halo-color": C.labelHalo, "text-halo-width": 1.6 } },
+      { id: "place-state", type: "symbol", source: "omt", "source-layer": "place", minzoom: 4, maxzoom: 8,
+        filter: ["==", ["get", "class"], "state"],
+        layout: { "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]], "text-font": F, "text-size": 11, "text-transform": "uppercase", "text-letter-spacing": 0.15 },
+        paint: { "text-color": "#6A6580", "text-halo-color": C.labelHalo, "text-halo-width": 1 } },
+      { id: "place-country", type: "symbol", source: "omt", "source-layer": "place", maxzoom: 7,
+        filter: ["==", ["get", "class"], "country"],
+        layout: { "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]], "text-font": FB, "text-size": z(1, 10, 6, 16), "text-transform": "uppercase", "text-letter-spacing": 0.12 },
+        paint: { "text-color": C.violet, "text-halo-color": C.labelHalo, "text-halo-width": 1.4 } }
+    ]
+  };
+}
+
 /* ---------- map ---------- */
-const map = L.map("map", { zoomControl: false, worldCopyJump: true }).setView([25, 10], 3);
-L.control.zoom({ position: "bottomright" }).addTo(map);
-// Tiles come through the app itself, which picks a source that needs no API key.
-api("map").then(m => {
-  if (!m.dark) $("map").classList.add("tint-dark");   // make a light map dark to match the app
-  L.tileLayer("/tiles/{z}/{x}/{y}.png", { maxZoom: 19, maxNativeZoom: m.maxNativeZoom, attribution: m.attribution }).addTo(map);
-}).catch(() => toast("The map couldn't load. Check your internet connection.", true));
-const here = L.marker([0, 0], { icon: L.divIcon({ className: "", html: '<div class="pin"><i></i></div>', iconSize: [18, 18] }), interactive: false, zIndexOffset: 1000 });
-const pick = L.marker([0, 0], { icon: L.divIcon({ className: "", html: '<div class="pick"></div>', iconSize: [14, 14] }), draggable: true });
-const routeAll = L.polyline([], { color: "#A08CFF", weight: 3, opacity: .55, dashArray: "6 8" }).addTo(map);
-const routeDone = L.polyline([], { color: "#8BF0C8", weight: 4, opacity: .95 }).addTo(map);
-let wpLayer = L.layerGroup().addTo(map);
+if (!window.maplibregl) { document.getElementById("map").innerHTML = '<p style="padding:24px;color:#8B8B96">The map couldn\'t load. Check your internet connection and reopen SpoofMe.</p>'; }
+const map = new maplibregl.Map({
+  container: "map", style: spoofStyle(), center: [10, 25], zoom: 1.6, minZoom: 1, maxZoom: 19,
+  attributionControl: false, dragRotate: false, pitchWithRotate: false, maxPitch: 0, fadeDuration: 180
+});
+map.touchZoomRotate.disableRotation();
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
+map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
+let mapReady = false, mapWarned = false;
+const lines = { routeAll: [], routeDone: [] };
+map.on("load", () => { mapReady = true; Object.keys(lines).forEach(k => drawLine(k)); });
+map.on("error", () => { if (!mapReady && !mapWarned && !navigator.onLine) { mapWarned = true; toast("The map couldn't load. Check your internet connection.", true); } });
+
+// Smooth camera moves. Long jumps zoom out, glide over and zoom back in.
+const fly = (p, zoom, o = {}) => map.flyTo({ center: [p[1], p[0]], zoom, speed: 1.15, curve: 1.5, essential: true, ...o });
+
+// A tiny marker wrapper that takes [lat, lon] like the rest of the app.
+function marker(html, opts = {}) {
+  const box = document.createElement("div"); box.innerHTML = html;
+  const m = new maplibregl.Marker({ element: box.firstElementChild, ...opts }).setLngLat([0, 0]);
+  let on = false, anim = 0;
+  const w = {
+    m,
+    setLatLng(p) { cancelAnimationFrame(anim); m.setLngLat([p[1], p[0]]); return w; },
+    glideTo(p, ms) {   // move smoothly instead of jumping (used while travelling)
+      cancelAnimationFrame(anim);
+      const a = m.getLngLat(), b = { lng: p[1], lat: p[0] }, t0 = performance.now();
+      if (!on || Math.abs(a.lng - b.lng) > 1 || Math.abs(a.lat - b.lat) > 1) return w.setLatLng(p);
+      const step = now => { const k = Math.min(1, (now - t0) / ms); m.setLngLat([a.lng + (b.lng - a.lng) * k, a.lat + (b.lat - a.lat) * k]); if (k < 1) anim = requestAnimationFrame(step); };
+      anim = requestAnimationFrame(step); return w;
+    },
+    getLatLng() { const l = m.getLngLat(); return { lat: l.lat, lng: l.lng }; },
+    addTo() { if (!on) { m.addTo(map); on = true; } return w; },
+    remove() { cancelAnimationFrame(anim); if (on) { m.remove(); on = false; } return w; },
+    on(ev, fn) { m.on(ev, fn); return w; }
+  };
+  return w;
+}
+function drawLine(k) {
+  if (!mapReady) return;
+  const pts = lines[k] || [];
+  map.getSource(k).setData(pts.length > 1
+    ? { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: pts.map(p => [p[1], p[0]]) } }
+    : { type: "FeatureCollection", features: [] });
+}
+const line = k => ({ setLatLngs(pts) { lines[k] = pts || []; drawLine(k); }, get: () => lines[k] });
+const fitPath = (pts) => {
+  if (!pts || pts.length < 2) return;
+  const b = new maplibregl.LngLatBounds();
+  pts.forEach(p => b.extend([p[1], p[0]]));
+  map.fitBounds(b, { padding: 90, duration: 1400, maxZoom: 15 });
+};
+
+const here = marker('<div class="pin"><i></i></div>');
+const pick = marker('<div class="pick"></div>', { draggable: true });
+const routeAll = line("routeAll"), routeDone = line("routeDone");
+const wpLayer = { list: [], clearLayers() { this.list.forEach(x => x.remove()); this.list = []; }, add(x) { this.list.push(x.addTo()); } };
 
 let tab = "teleport", state = { mode: "real" }, device = null, flewOnce = false;
 
@@ -509,27 +670,31 @@ async function getReal() {
   if (!realLoading) realLoading = api("whereami").then(r => (realInfo = r)).catch(() => (realInfo = null));
   return realLoading;
 }
-const realMark = L.marker([0, 0], { icon: L.divIcon({ className: "", html: '<div class="realpin" title="Your real location (approx.)"></div>', iconSize: [16, 16] }), interactive: false });
+const realMark = marker('<div class="realpin" title="Your real location (approx.)"></div>');
+async function flyHome(zoom = 12) {
+  const w = await getReal();
+  if (!w) return false;
+  realMark.setLatLng([w.lat, w.lon]).addTo();
+  fly([w.lat, w.lon], zoom, { speed: 0.9 });
+  return true;
+}
+// Start the map over where the person actually is.
+map.once("load", () => setTimeout(async () => { if (!flewOnce && state.mode === "real") { flewOnce = true; await flyHome(11); } }, 250));
 
 /* ---------- re-center button, bottom left ---------- */
-const Recenter = L.Control.extend({
-  options: { position: "bottomleft" },
+map.addControl({
   onAdd() {
-    const b = L.DomUtil.create("button", "recenter");
+    const wrap = document.createElement("div"); wrap.className = "maplibregl-ctrl";
+    const b = document.createElement("button"); b.className = "recenter";
     b.title = "Back to my location"; b.setAttribute("aria-label", "Back to my location");
     b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>';
-    L.DomEvent.disableClickPropagation(b);
-    b.onclick = recenter;
-    return b;
-  }
-});
-map.addControl(new Recenter());
+    b.onclick = recenter; wrap.appendChild(b); return wrap;
+  },
+  onRemove() {}
+}, "bottom-left");
 async function recenter() {
-  if (state.position) return map.flyTo(state.position, Math.max(map.getZoom(), 14), { duration: 1 });
-  const w = await getReal();
-  if (!w) return toast("Couldn't find your real location right now.", true);
-  realMark.setLatLng([w.lat, w.lon]).addTo(map);
-  map.flyTo([w.lat, w.lon], 12, { duration: 1.2 });
+  if (state.position) return fly(state.position, Math.max(map.getZoom(), 14));
+  if (!(await flyHome(12))) toast("Couldn't find your real location right now.", true);
 }
 
 /* ---------- where am I: top right of the map ---------- */
@@ -563,19 +728,19 @@ $("seg").addEventListener("click", e => {
   tab = b.dataset.tab; $("seg").dataset.tab = tab;
   $("seg").querySelectorAll("button").forEach(x => x.setAttribute("aria-selected", x === b));
   $("p-teleport").hidden = tab !== "teleport"; $("p-travel").hidden = tab !== "travel";
-  if (tab === "travel") pick.remove(); else if ($("lat").value) pick.addTo(map);
+  if (tab === "travel") pick.remove(); else if ($("lat").value) pick.addTo();
   drawPlan();
 });
 
 /* ---------- teleport ---------- */
-function setPick(lat, lon, fly) {
+function setPick(lat, lon, go) {
   $("lat").value = lat.toFixed(6); $("lon").value = lon.toFixed(6);
-  pick.setLatLng([lat, lon]).addTo(map);
-  if (fly) map.flyTo([lat, lon], Math.max(map.getZoom(), 13), { duration: 1.2 });
+  pick.setLatLng([lat, lon]).addTo();
+  if (go) fly([lat, lon], Math.max(map.getZoom(), 14));
 }
 pick.on("dragend", () => { const p = pick.getLatLng(); setPick(p.lat, p.lng); });
 map.on("click", e => {
-  const { lat, lng } = e.latlng.wrap();
+  const { lat, lng } = e.lngLat.wrap();
   if (tab === "teleport") setPick(lat, lng);
   else if (!["travel", "paused"].includes(state.mode)) setPoint(activeKey, { lat, lon: lng });
 });
@@ -615,7 +780,7 @@ $("setBtn").onclick = () => {
   });
 };
 $("realBtn").onclick = () => busy($("realBtn"), "Restoring…", async () => {
-  const r = await api("clear", {}); applyState(r.state); pick.remove(); toast("Back to your real location.");
+  const r = await api("clear", {}); applyState(r.state); pick.remove(); flyHome(12); toast("Back to your real location.");
 });
 $("saveBtn").onclick = async () => {
   const lat = parseFloat($("lat").value), lon = parseFloat($("lon").value);
@@ -673,7 +838,7 @@ function drawPlan() {
     keysInOrder().forEach((k, i) => {
       const p = getPt(k); if (!p) return;
       const label = k === "A" ? "A" : k === "B" ? "B" : i, cls = k === "B" ? "end" : k === "A" ? "" : "stopm";
-      L.marker([p.lat, p.lon], { icon: L.divIcon({ className: "", html: `<div class="wp ${cls}">${label}</div>`, iconSize: [22, 22] }) }).addTo(wpLayer);
+      wpLayer.add(marker(`<div class="wp ${cls}">${label}</div>`).setLatLng([p.lat, p.lon]));
     });
     routeAll.setLatLngs(preview ? preview.path : plan); routeDone.setLatLngs([]);
   }
@@ -697,7 +862,7 @@ $("routePts").addEventListener("click", e => {
   const box = b.parentElement, r = box._data[+b.dataset.i]; box.hidden = true;
   const short = r.name.split(",").slice(0, 2).join(",");
   setPoint(box._key, { lat: r.lat, lon: r.lon }, short);
-  map.flyTo([r.lat, r.lon], Math.max(map.getZoom(), 12), { duration: 1 });
+  fly([r.lat, r.lon], Math.max(map.getZoom(), 13));
 });
 $("routePts").addEventListener("input", e => {
   const inp = e.target.closest(".rp-input"); if (!inp) return;
@@ -770,9 +935,9 @@ function applyState(s) {
   $("modeLabel").textContent = labels[s.mode] || s.mode;
   $("mapDot").className = "dot" + (s.mode === "real" ? "" : " on");
   if (s.position) {
-    here.setLatLng(s.position).addTo(map);
+    (s.mode === "travel" && was === "travel" ? here.glideTo(s.position, 600) : here.setLatLng(s.position)).addTo();
     $("coordText").textContent = (s.mode === "travel" ? "Moving · " : s.mode === "paused" ? "Paused · " : "") + fmtC(...s.position);
-    if (!flewOnce) { map.setView(s.position, 13); flewOnce = true; }
+    if (!flewOnce) { map.jumpTo({ center: [s.position[1], s.position[0]], zoom: 13 }); flewOnce = true; }
   } else { here.remove(); $("coordText").textContent = "Using your real location"; }
 
   const moving = ["travel", "paused"].includes(s.mode) && s.trip;
@@ -788,7 +953,7 @@ function applyState(s) {
     routeAll.setLatLngs(t.path);
     const n = Math.max(1, Math.round(t.path.length * t.progress));
     routeDone.setLatLngs([...t.path.slice(0, n), s.position]);
-    if (was !== s.mode && s.mode === "travel") map.fitBounds(routeAll.getBounds(), { padding: [80, 80] });
+    if (was !== s.mode && s.mode === "travel") fitPath(t.path);
   } else if (["travel", "paused"].includes(was)) { routeDone.setLatLngs([]); drawPlan(); }
   if (s.message) toast(s.message);
   if (s.mode !== "real") realMark.remove();
