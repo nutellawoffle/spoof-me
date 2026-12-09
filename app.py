@@ -84,7 +84,7 @@ def fetch(req, timeout):
     return urllib.request.urlopen(req, timeout=timeout, context=SSL_CTX)
 
 APP_NAME = "SpoofMe"
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 DEMO = "--demo" in sys.argv or os.environ.get("SPOOFME_DEMO") == "1"
 FROZEN = getattr(sys, "frozen", False)
 HERE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
@@ -226,6 +226,8 @@ def list_devices():
         udid = d.get("UniqueDeviceID") or d.get("Identifier") or d.get("SerialNumber") or ""
         if not udid:
             continue
+        if d.get("ConnectionType") == "Network" and connection_pref() == "cable":
+            continue  # the person chose cable only
         # one iPhone on both cable and Wi-Fi shows up twice: keep one entry, preferring the cable
         if udid in seen:
             if d.get("ConnectionType") == "USB" and devices[seen[udid]]["connection"] != "USB":
@@ -416,6 +418,9 @@ class Engine:
         self.gpx = None
         self.watch_id = 0
         self.message = ""
+        self.link = "ok"            # ok | lost (the iPhone dropped off cable/Wi-Fi while a location was set)
+        self.auto_resume = False    # carry on a trip once the iPhone is back
+        self.retry_at = 0
 
     # -- helpers --------------------------------------------------------
     @property
@@ -486,6 +491,8 @@ class Engine:
             if self.device and device and self.device["udid"] == device["udid"]:
                 self.device = device
                 return
+            if device is None and self.device and self.mode != "real":
+                return  # the iPhone just dropped off for a moment: keep its spot and reconnect when it's back
             self.kill()
             self.device, self.mode, self.trip, self.position = device, "real", None, None
 
@@ -499,6 +506,7 @@ class Engine:
             ok, msg = self.start_proc(["set", *self.target(), "--", f"{lat:.7f}", f"{lon:.7f}"])
             if ok:
                 self.mode, self.position = "teleport", (lat, lon)
+                self.link, self.auto_resume = "ok", False
             return ok, msg
 
     def travel(self, points, path, distance, profile, speed, road):
@@ -529,6 +537,14 @@ class Engine:
                 trip = self.trip
                 elapsed = time.monotonic() - trip["start"] + trip["offset"]
                 proc_done = (not DEMO) and (self.proc is None or self.proc.poll() is not None)
+                if proc_done and elapsed < trip["times"][-1] and self.modern:
+                    # The iPhone dropped off (cable pulled, Wi-Fi blip). Hold the spot and carry on when it's back.
+                    pos, t = self.current()
+                    self.kill()
+                    trip["offset"] = t
+                    self.mode, self.position, self.auto_resume = "paused", pos, True
+                    self._lost()
+                    return
                 if elapsed >= trip["times"][-1] or proc_done:
                     end = trip["points"][-1]
                     # Hold the destination once the trip ends.
@@ -570,6 +586,7 @@ class Engine:
         with self.lock:
             if self.mode != "paused" or not self.trip:
                 return False, "Nothing to resume."
+            self.auto_resume = False
             t0 = self.trip["offset"]
             rest = [(lat, lon, round(t - t0, 2)) for lat, lon, t in self.trip["points"] if t > t0]
             rest.insert(0, (self.position[0], self.position[1], 0.0))
@@ -604,12 +621,56 @@ class Engine:
                     tunnel.ensure()
                 run(*self.sim(), "clear", *self.target(), timeout=30)
             self.mode, self.position, self.trip = "real", None, None
+            self.link, self.auto_resume = "ok", False
             return True, ""
+
+    # -- staying connected ---------------------------------------------
+    def _lost(self):
+        if self.link != "lost":
+            self.link = "lost"
+            self.message = ("Lost your iPhone. SpoofMe will reconnect by itself over "
+                            + ("the cable" if connection_pref() == "cable" else "cable or Wi-Fi") + ".")
+        self.retry_at = time.monotonic() + 2
+
+    def keep_alive(self):
+        """Runs every few seconds. On iOS 17+ the fake location only lasts while SpoofMe stays
+        connected, so if the connection drops, quietly reconnect and put the location back."""
+        with self.lock:
+            if DEMO or not self.device or not self.modern or self.mode not in ("teleport", "paused") or not self.position:
+                if self.mode == "real":
+                    self.link = "ok"
+                return
+            alive = self.proc is not None and self.proc.poll() is None
+            if alive:
+                return
+            self._lost() if self.link != "lost" else None
+            if time.monotonic() < self.retry_at:
+                return
+            self.retry_at = time.monotonic() + 5
+            here = [d for d in (device_cache.get("devices") or []) if d["udid"] == self.device["udid"]]
+            if not here:
+                return  # not back yet
+            self.device = dict(here[0])
+            ok, _ = self.prepare()
+            if not ok:
+                return
+            lat, lon = self.position
+            ok, _ = self.start_proc(["set", *self.target(), "--", f"{lat:.7f}", f"{lon:.7f}"])
+            if not ok:
+                return
+            self.link = "ok"
+            via = "Wi-Fi" if self.device.get("connection") == "Network" else "cable"
+            if self.auto_resume and self.mode == "paused" and self.trip:
+                self.auto_resume = False
+                ok, _ = self.resume()
+                self.message = f"Reconnected over {via}. Your trip carries on." if ok else f"Reconnected over {via}. Press Resume to carry on."
+            else:
+                self.message = f"Reconnected over {via}. Your iPhone is back at your spot."
 
     def state(self):
         with self.lock:
             pos, t = self.current()
-            s = {"mode": self.mode, "position": pos, "message": self.message}
+            s = {"mode": self.mode, "position": pos, "message": self.message, "link": self.link}
             self.message = ""
             if self.trip:
                 total = self.trip["times"][-1] or 1
@@ -626,6 +687,47 @@ class Engine:
 
 
 engine = Engine()
+
+
+class Awake:
+    """Stop the computer from going to sleep while a fake location is set (the screen may still turn off)."""
+    def __init__(self):
+        self.proc, self.on = None, False
+
+    def set(self, want):
+        if want == self.on:
+            return
+        self.on = want
+        try:
+            if IS_MAC:
+                if want:
+                    self.proc = subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])
+                elif self.proc:
+                    self.proc.terminate(); self.proc = None
+            elif IS_WIN:
+                ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
+                ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | (ES_SYSTEM_REQUIRED if want else 0))
+        except Exception:
+            pass
+
+
+awake = Awake()
+
+
+def _keeper():
+    while True:
+        time.sleep(3)
+        try:
+            if engine.mode != "real" and not DEMO and time.time() - device_cache["at"] > 4:
+                device_cache["devices"] = list_devices()
+                device_cache["at"] = time.time()
+            engine.keep_alive()
+            awake.set(engine.mode != "real")
+        except Exception:
+            pass
+
+
+threading.Thread(target=_keeper, daemon=True).start()
 
 
 # ---------------------------------------------------------------------------
@@ -720,6 +822,11 @@ def api_connect():
 SETTINGS_FILE = os.path.join(config_dir(), "settings.json")
 
 
+def connection_pref():
+    """'auto' = cable or Wi-Fi, whichever is there (cable first). 'cable' = cable only."""
+    return load_settings().get("connection", "auto")
+
+
 def load_settings():
     try:
         with open(SETTINGS_FILE, encoding="utf-8") as f:
@@ -736,7 +843,10 @@ def api_settings():
 @app.post("/api/settings")
 def api_settings_save():
     s = load_settings()
-    s.update({k: v for k, v in (request.get_json(force=True) or {}).items() if k in ("onboarded", "readyDevices")})
+    s.update({k: v for k, v in (request.get_json(force=True) or {}).items() if k in ("onboarded", "readyDevices", "connection")})
+    if "connection" in s and s["connection"] not in ("auto", "cable"):
+        s["connection"] = "auto"
+    device_cache["at"] = 0  # re-list iPhones with the new choice
     with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
         json.dump(s, f)
     return jsonify({"ok": True, **s})
