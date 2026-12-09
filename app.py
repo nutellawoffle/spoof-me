@@ -10,6 +10,8 @@ Try without a phone: python app.py --demo
 """
 
 import bisect
+import hashlib
+import uuid
 import ctypes
 import json
 import math
@@ -23,6 +25,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
@@ -81,7 +84,7 @@ def fetch(req, timeout):
     return urllib.request.urlopen(req, timeout=timeout, context=SSL_CTX)
 
 APP_NAME = "SpoofMe"
-VERSION = "1.0.0"
+VERSION = "1.2.0"
 DEMO = "--demo" in sys.argv or os.environ.get("SPOOFME_DEMO") == "1"
 FROZEN = getattr(sys, "frozen", False)
 HERE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
@@ -739,6 +742,178 @@ def api_settings_save():
     return jsonify({"ok": True, **s})
 
 
+# ---------------------------------------------------------------------------
+# Membership: 24 hours free per computer, then a subscription bought on
+# spoofme.net (Paddle). The trial clock and purchases live on a small server,
+# so reinstalling doesn't reset the trial. If the server can't be reached,
+# SpoofMe keeps working on what it last knew (and a local trial clock).
+# ---------------------------------------------------------------------------
+SITE = "https://spoofme.net"
+DEFAULT_API = "https://spoofme-api.toxxicadi.workers.dev"
+TRIAL_SECONDS = 24 * 3600
+OFFLINE_GRACE = 3 * 24 * 3600
+LICENSE_FILE = os.path.join(config_dir(), "license.json")
+_lic_lock = threading.Lock()
+
+
+def _machine_id():
+    raw = ""
+    try:
+        if IS_MAC:
+            out = subprocess.run(["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"],
+                                 capture_output=True, text=True, timeout=5).stdout
+            for line in out.splitlines():
+                if "IOPlatformUUID" in line:
+                    raw = line.split("=")[-1].strip().strip('"')
+        elif IS_WIN:
+            import winreg  # noqa: PLC0415
+            key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography", 0,
+                                 winreg.KEY_READ | getattr(winreg, "KEY_WOW64_64KEY", 0))
+            raw = winreg.QueryValueEx(key, "MachineGuid")[0]
+        else:
+            with open("/etc/machine-id", encoding="utf-8") as f:
+                raw = f.read().strip()
+    except Exception:  # noqa: BLE001
+        raw = ""
+    return raw
+
+
+def _lic_load():
+    try:
+        with open(LICENSE_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _lic_save(d):
+    tmp = LICENSE_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f)
+    os.replace(tmp, LICENSE_FILE)
+
+
+def device_id():
+    d = _lic_load()
+    if d.get("device"):
+        return d["device"]
+    raw = _machine_id() or ("rnd-" + uuid.uuid4().hex)
+    dev = "d" + hashlib.sha256(("spoofme:" + raw).encode()).hexdigest()[:31]
+    d["device"] = dev
+    d.setdefault("first_run", time.time())
+    _lic_save(d)
+    return dev
+
+
+def api_base():
+    d = _lic_load()
+    if d.get("api") and time.time() - d.get("api_at", 0) < 6 * 3600:
+        return d["api"]
+    try:
+        with fetch(urllib.request.Request(SITE + "/config.json", headers={"User-Agent": "SpoofMe/" + VERSION}), 6) as r:
+            api = json.loads(r.read().decode()).get("api") or DEFAULT_API
+        d = _lic_load()
+        d["api"], d["api_at"] = api, time.time()
+        _lic_save(d)
+        return api
+    except Exception:  # noqa: BLE001
+        return d.get("api") or DEFAULT_API
+
+
+def _api(method, path, body=None, timeout=8):
+    url = api_base().rstrip("/") + path
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, method=method,
+                                 headers={"Content-Type": "application/json", "User-Agent": "SpoofMe/" + VERSION})
+    try:
+        with fetch(req, timeout) as r:
+            return r.status, json.loads(r.read().decode() or "{}")
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read().decode() or "{}")
+        except Exception:  # noqa: BLE001
+            return e.code, {}
+
+
+def license_state(force=False):
+    """What the app may do right now, and what to show in the UI."""
+    with _lic_lock:
+        dev = device_id()
+        d = _lic_load()
+        now = time.time()
+        if DEMO:
+            return {"allowed": True, "kind": "member", "plan": "demo", "device": dev}
+        if force or now - d.get("checked_at", 0) > 600:
+            try:
+                code, j = _api("GET", "/v1/status?device=" + urllib.parse.quote(dev))
+                if code == 200 and "trial_ends" in j:
+                    d.update({"server": j, "checked_at": now, "server_offset": j.get("now", now) - now})
+                    _lic_save(d)
+            except Exception:  # noqa: BLE001
+                pass
+        srv = d.get("server")
+        fresh = srv and now - d.get("checked_at", 0) < OFFLINE_GRACE
+        offline = not srv or now - d.get("checked_at", 0) > 900
+        member = (srv or {}).get("member") or None
+        if member and member.get("active") and fresh:
+            return {"allowed": True, "kind": "member", "plan": member.get("plan"), "ends_at": member.get("ends_at"),
+                    "status": member.get("status"), "device": dev, "offline": offline}
+        if srv and fresh:
+            trial_ends = srv["trial_ends"]
+            left = trial_ends - (now + d.get("server_offset", 0))
+        else:
+            trial_ends = d.get("first_run", now) + TRIAL_SECONDS
+            left = trial_ends - now
+        if left > 0:
+            return {"allowed": True, "kind": "trial", "left": int(left), "trial_ends": trial_ends, "device": dev,
+                    "offline": offline}
+        return {"allowed": False, "kind": "expired", "device": dev, "offline": offline,
+                "had_member": bool(member)}
+
+
+def require_license():
+    st = license_state()
+    if st["allowed"]:
+        return None
+    resp = jsonify({"ok": False, "paywall": True,
+                    "error": "Your free day is over. Get a SpoofMe membership to keep changing your location."})
+    resp.status_code = 402
+    return resp
+
+
+@app.get("/api/license")
+def api_license():
+    return jsonify(license_state(force=request.args.get("refresh") == "1"))
+
+
+@app.post("/api/license/buy")
+def api_license_buy():
+    plan = "year" if (request.get_json(force=True) or {}).get("plan") == "year" else "month"
+    url = f"{SITE}/buy?device={urllib.parse.quote(device_id())}&plan={plan}"
+    webbrowser.open(url)
+    return jsonify({"ok": True, "url": url})
+
+
+@app.post("/api/license/claim")
+def api_license_claim():
+    code = str((request.get_json(force=True) or {}).get("code", "")).strip()
+    if not code:
+        return fail("Paste the code from your receipt or the thank-you screen.")
+    try:
+        status, j = _api("POST", "/v1/claim", {"device": device_id(), "code": code}, timeout=15)
+    except Exception:  # noqa: BLE001
+        return fail("Couldn't reach SpoofMe's server. Check your internet connection and try again.", 503)
+    if status != 200 or not j.get("ok"):
+        return fail(j.get("error") or "That code didn't work. Check it and try again.", 400)
+    return jsonify({"ok": True, **license_state(force=True)})
+
+
+@app.post("/api/license/manage")
+def api_license_manage():
+    webbrowser.open(SITE + "/refunds")
+    return jsonify({"ok": True})
+
+
 @app.post("/api/select")
 def api_select():
     body = request.get_json(force=True)
@@ -781,6 +956,9 @@ def api_quit():
 
 @app.post("/api/teleport")
 def api_teleport():
+    blocked = require_license()
+    if blocked:
+        return blocked
     try:
         lat, lon = coords(request.get_json(force=True))
     except (KeyError, TypeError, ValueError):
@@ -817,6 +995,9 @@ def api_route():
 
 @app.post("/api/travel")
 def api_travel():
+    blocked = require_license()
+    if blocked:
+        return blocked
     if not engine.device:
         return fail("Connect your iPhone first.")
     try:
