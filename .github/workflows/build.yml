@@ -16,7 +16,7 @@ jobs:
         include:
           - os: windows-latest
             target: windows
-          - os: macos-14            # Apple Silicon (M1 and newer); macos-15 arm64 machines are often unavailable
+          - os: macos-26            # Apple Silicon (M1 and newer); macos-15 arm64 machines are often unavailable
             target: AppleSilicon
           - os: macos-15-intel      # Intel Macs
             target: Intel
