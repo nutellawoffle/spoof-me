@@ -261,6 +261,65 @@
   .wstep .actions .btn { width: auto; padding: 10px 16px; }
   .done-big { text-align: center; grid-template-columns: 1fr !important; }
   .done-big .wart { margin: 0 auto 6px; height: 120px; }
+
+  /* ---------- membership ---------- */
+  .plan-pill { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--raise); color: var(--muted);
+               font: 500 11.5px "Geist", sans-serif; border-radius: 999px; padding: 4px 10px 4px 8px; margin: 0 20px 12px; cursor: pointer; transition: border-color .2s, color .2s; width: max-content; }
+  .plan-pill:hover { border-color: var(--line2); color: var(--text); }
+  .plan-pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--ghost); }
+  .plan-pill.member i { background: var(--mint); box-shadow: 0 0 0 3px rgba(139,240,200,.15); }
+  .plan-pill.expired { border-color: rgba(255,138,107,.4); color: var(--warn); } .plan-pill.expired i { background: var(--warn); }
+  .plan-pill b { color: var(--text); font-weight: 500; }
+  .pw { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; padding: 20px; pointer-events: none; }
+  .pw.open { pointer-events: auto; }
+  .pw-bg { position: absolute; inset: 0; background: rgba(5,5,7,.6); opacity: 0; backdrop-filter: blur(0); -webkit-backdrop-filter: blur(0);
+           transition: opacity .4s var(--ease), backdrop-filter .5s var(--ease), -webkit-backdrop-filter .5s var(--ease); }
+  .pw.open .pw-bg { opacity: 1; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  .pw-card { position: relative; width: min(460px, 100%); border-radius: 26px; padding: 1px; opacity: 0; transform: scale(.88) translateY(24px); filter: blur(6px);
+             background: linear-gradient(150deg, rgba(139,240,200,.6), var(--line) 38%, var(--line) 70%, rgba(160,140,255,.55));
+             transition: transform .65s var(--ease), opacity .35s var(--ease), filter .45s var(--ease); }
+  .pw.open .pw-card { opacity: 1; transform: none; filter: none; }
+  .pw-in { border-radius: 25px; background: radial-gradient(120% 80% at 50% -10%, rgba(139,240,200,.1), transparent 55%), #0D0D10; padding: 28px 26px 22px; position: relative; overflow: hidden; }
+  .pw-x { position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--muted); display: grid; place-items: center; transition: transform .4s var(--ease), color .2s; }
+  .pw-x:hover { color: var(--text); transform: rotate(90deg); }
+  .pw-st.hide { display: none; }
+  .pw-st.enter { animation: pwIn .55s var(--ease) both; }
+  @keyframes pwIn { from { opacity: 0; transform: translateY(14px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+  .pw-kick { font: 500 11.5px "Geist Mono", monospace; color: var(--mint); letter-spacing: .03em; display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .pw-kick i { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); animation: pwPing 2s infinite; }
+  @keyframes pwPing { 0% { box-shadow: 0 0 0 0 rgba(139,240,200,.6); } 70%, 100% { box-shadow: 0 0 0 8px rgba(139,240,200,0); } }
+  .pw h2 { font: 600 28px/1.08 "Geist", sans-serif; letter-spacing: -.04em; margin: 0 0 8px; }
+  .pw p.lead { color: var(--muted); margin: 0 0 18px; font-size: 14px; }
+  .pw-bill { display: flex; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; width: max-content; margin-bottom: 14px; position: relative; }
+  .pw-bill button { border: 0; background: transparent; color: var(--muted); font: 500 13px "Geist", sans-serif; padding: 7px 14px; border-radius: 999px; position: relative; z-index: 1; transition: color .3s; }
+  .pw-bill button[aria-checked="true"] { color: #08130E; }
+  .pw-bill .pp { position: absolute; top: 3px; bottom: 3px; left: 3px; border-radius: 999px; background: var(--mint); transition: transform .45s var(--ease), width .45s var(--ease); }
+  .pw-price { display: flex; align-items: baseline; gap: 8px; } .pw-price b { font: 600 42px/1 "Geist", sans-serif; letter-spacing: -.05em; display: inline-block; transition: opacity .2s, transform .35s var(--ease), filter .2s; }
+  .pw-price b.swap { opacity: 0; transform: translateY(8px); filter: blur(3px); } .pw-price span { color: var(--muted); }
+  .pw-sub { color: var(--muted); font-size: 12.5px; margin: 4px 0 16px; min-height: 1.4em; }
+  .pw-perks { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 8px; font-size: 13.5px; }
+  .pw-perks li { display: flex; gap: 9px; } .pw-perks svg { width: 15px; height: 15px; flex: none; margin-top: 2px; stroke: var(--mint); fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .pw .big { width: 100%; justify-content: center; padding: 13px 16px; font-size: 14.5px; border-radius: 12px; }
+  .pw-link { display: block; margin: 12px auto 0; background: none; border: 0; color: var(--muted); font-size: 12.5px; text-decoration: underline; }
+  .pw-link:hover { color: var(--text); }
+  .pw-code { display: flex; gap: 8px; margin-top: 12px; } .pw-code input { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; color: var(--text); padding: 10px 12px; font: 13px "Geist Mono", monospace; }
+  .pw-code .btn { width: auto; padding: 10px 14px; }
+  .pw-code input:focus { outline: none; border-color: var(--mint); }
+  .pw-err { color: var(--warn); font-size: 12.5px; min-height: 1.3em; margin: 8px 0 0; }
+  .pw-wait { text-align: center; padding: 16px 0 6px; }
+  .pw-wait .ring { width: 56px; height: 56px; margin: 0 auto 18px; border-radius: 50%; border: 2.5px solid rgba(139,240,200,.18); border-top-color: var(--mint); animation: pwSpin 1s linear infinite; }
+  @keyframes pwSpin { to { transform: rotate(360deg); } }
+  .pw-done { text-align: center; padding-top: 6px; }
+  .pw-done .chk { width: 80px; height: 80px; margin: 0 auto 18px; position: relative; }
+  .pw-done .chk svg { width: 100%; height: 100%; overflow: visible; }
+  .pw-done .chk circle { fill: none; stroke: var(--mint); stroke-width: 2.5; stroke-dasharray: 252; stroke-dashoffset: 252; animation: pwDraw 1s var(--ease) .1s forwards; }
+  .pw-done .chk path { fill: none; stroke: var(--mint); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 60; stroke-dashoffset: 60; animation: pwDraw .6s var(--ease) .7s forwards; }
+  .pw-done .chk::after { content: ""; position: absolute; inset: -18px; border-radius: 50%; background: radial-gradient(circle, rgba(139,240,200,.28), transparent 65%); opacity: 0; animation: pwGlow 1.4s var(--ease) .8s forwards; }
+  @keyframes pwDraw { to { stroke-dashoffset: 0; } }
+  @keyframes pwGlow { 0% { opacity: 0; transform: scale(.6); } 60% { opacity: 1; } 100% { opacity: .6; transform: scale(1); } }
+  .pw-conf { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .pw-conf i { position: absolute; top: -12px; width: 7px; height: 13px; border-radius: 2px; animation: pwFall linear forwards; }
+  @keyframes pwFall { 0% { opacity: 1; transform: translate3d(0,0,0) rotate(0); } 100% { opacity: 0; transform: translate3d(var(--dx), 560px, 0) rotate(var(--r)); } }
 </style>
 </head>
 <body>
@@ -272,6 +331,7 @@
     </div>
     <span class="ver"><span class="mono" id="ver"></span><span class="credit">created by adi &lt;3</span></span>
   </header>
+  <button class="plan-pill" id="planPill" hidden><i></i><span id="planText">Free trial</span></button>
 
   <div class="scroll">
     <div class="device" id="device">
@@ -406,6 +466,7 @@ const $ = id => document.getElementById(id);
 const api = async (path, body, method) => {
   const r = await fetch("/api/" + path, body !== undefined || method ? { method: method || "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) } : {});
   let data = {}; try { data = await r.json(); } catch {}
+  if (r.status === 402 && data.paywall) { if (window.__pwOpen) window.__pwOpen(); const e = new Error(data.error); e.paywall = true; throw e; }
   if (!r.ok || data.ok === false) throw new Error(data.error || "Something went wrong.");
   return data;
 };
@@ -422,7 +483,7 @@ function toast(msg, err) {
 }
 async function busy(btn, label, fn) {
   const old = btn.innerHTML; btn.disabled = true; btn.innerHTML = `<span class="spin"></span>${label}`;
-  try { return await fn(); } catch (e) { toast(e.message, true); } finally { btn.disabled = false; btn.innerHTML = old; }
+  try { return await fn(); } catch (e) { if (!e.paywall) toast(e.message, true); } finally { btn.disabled = false; btn.innerHTML = old; }
 }
 
 /* ---------- map ---------- */
@@ -968,9 +1029,159 @@ $("wizStage").addEventListener("click", async e => {
   }
 });
 
+
+/* ---------- membership: trial pill, paywall, checkout hand-off, thank you ---------- */
+const lic = { st: null, plan: "month", poll: null };
+const tzn = (Intl.DateTimeFormat().resolvedOptions().timeZone || "");
+const IN = /^Asia\/(Kolkata|Calcutta)$/.test(tzn) || /-IN$/i.test(navigator.language || "");
+const PR = IN ? { month: "₹499", year: "₹3,499", ym: "About ₹292 a month · cancel anytime", save: "Save 42%", methods: "UPI, card, PayPal or Apple Pay" }
+              : { month: "$9", year: "$49.99", ym: "About $4.17 a month · cancel anytime", save: "Save 54%", methods: "Card, PayPal or Apple Pay" };
+$("pwSave").textContent = PR.save; $("pwMethods").textContent = PR.methods;
+const pwBtns = [...document.querySelectorAll("[data-pp]")], pp = document.querySelector(".pw-bill .pp");
+const placePP = () => { const b = pwBtns.find(x => x.dataset.pp === lic.plan); if (b && b.offsetWidth) { pp.style.width = b.offsetWidth + "px"; pp.style.transform = `translateX(${b.offsetLeft - 3}px)`; } };
+function pwPlan(p, anim = true) {
+  lic.plan = p; pwBtns.forEach(b => b.setAttribute("aria-checked", b.dataset.pp === p)); placePP();
+  const go = () => { $("pwAmt").textContent = PR[p]; $("pwPer").textContent = p === "year" ? "/ year" : "/ month"; $("pwSub").textContent = p === "year" ? PR.ym : "Cancel anytime."; $("pwAmt").classList.remove("swap"); };
+  if (anim) { $("pwAmt").classList.add("swap"); setTimeout(go, 160); } else go();
+}
+pwBtns.forEach(b => b.onclick = () => pwPlan(b.dataset.pp));
+pwPlan("month", false);
+
+function pwStage(name) {
+  document.querySelectorAll(".pw-st").forEach(x => { const on = x.dataset.pw === name; x.classList.toggle("hide", !on); x.classList.remove("enter"); if (on) { void x.offsetWidth; x.classList.add("enter"); } });
+  requestAnimationFrame(placePP);
+}
+function pwOpen(stage = "buy", reason) {
+  const expired = lic.st && lic.st.kind === "expired";
+  $("pwKick").textContent = expired ? "FREE DAY OVER" : "MEMBERSHIP";
+  $("pwTitle").textContent = expired ? "Your free day is over." : "Get SpoofMe membership.";
+  $("pwLead").textContent = expired ? "Hope you enjoyed it. Get a membership to keep setting your location and travelling anywhere."
+                                    : "Unlock SpoofMe for good. No limits, every update.";
+  $("pw").classList.add("open"); $("pw").setAttribute("aria-hidden", "false");
+  pwStage(stage);
+  setTimeout(placePP, 350);
+}
+function pwClose() {
+  $("pw").classList.remove("open"); $("pw").setAttribute("aria-hidden", "true");
+  if (lic.poll) { clearInterval(lic.poll); lic.poll = null; }
+}
+$("pw").addEventListener("click", e => { if (e.target.closest("[data-pwclose]")) pwClose(); });
+
+function pwConfetti() {
+  const box = $("pwConf"), cols = ["#8BF0C8", "#A08CFF", "#EDEDEF", "#5FD3A6"]; box.innerHTML = "";
+  for (let i = 0; i < 60; i++) { const c = document.createElement("i"); c.style.left = Math.random() * 100 + "%"; c.style.background = cols[i % 4];
+    c.style.setProperty("--dx", (Math.random() * 140 - 70) + "px"); c.style.setProperty("--r", (Math.random() * 720 - 360) + "deg");
+    c.style.animationDuration = (1.5 + Math.random() * 1.5) + "s"; c.style.animationDelay = (Math.random() * .4) + "s"; box.appendChild(c); }
+  setTimeout(() => box.innerHTML = "", 4000);
+}
+function celebrate() {
+  pwOpen("done"); $("pwDoneText").textContent = lic.st && lic.st.plan === "year" ? "Your yearly membership is active. Go anywhere." : "Your membership is active. Go anywhere.";
+  setTimeout(pwConfetti, 300);
+}
+
+function renderPill(st) {
+  const pill = $("planPill"); pill.hidden = false; pill.className = "plan-pill";
+  if (st.kind === "member") { pill.classList.add("member"); $("planText").innerHTML = "<b>Member</b>" + (st.plan === "year" ? " · yearly" : st.plan === "month" ? " · monthly" : ""); }
+  else if (st.kind === "trial") { const h = Math.floor(st.left / 3600), m = Math.max(1, Math.floor((st.left % 3600) / 60));
+    $("planText").innerHTML = `Free trial · <b>${h ? h + "h " : ""}${m}m left</b>`; }
+  else { pill.classList.add("expired"); $("planText").innerHTML = "Free day over · <b>Get membership</b>"; }
+}
+async function refreshLicense(force) {
+  try {
+    const was = lic.st && lic.st.kind;
+    const st = await (await fetch("/api/license" + (force ? "?refresh=1" : ""))).json();
+    lic.st = st; renderPill(st);
+    if (st.kind === "member" && was && was !== "member") { if (lic.poll) { clearInterval(lic.poll); lic.poll = null; } celebrate(); }
+    return st;
+  } catch { return lic.st; }
+}
+window.__pwOpen = () => { refreshLicense(true); pwOpen("buy"); };
+$("planPill").onclick = () => {
+  if (lic.st && lic.st.kind === "member") {
+    $("pwMemberText").textContent = "Your " + (lic.st.plan === "year" ? "yearly" : "monthly") + " membership is active on this computer." + (lic.st.ends_at ? " Renews " + new Date(lic.st.ends_at * 1000).toLocaleDateString() + "." : "");
+    pwOpen("member");
+  } else pwOpen("buy");
+};
+$("pwManage").onclick = () => api("license/manage", {});
+$("pwBuy").onclick = async () => {
+  try { await api("license/buy", { plan: lic.plan }); } catch (e) { toast(e.message, true); return; }
+  pwStage("wait");
+  if (lic.poll) clearInterval(lic.poll);
+  lic.poll = setInterval(() => refreshLicense(true), 4000);
+};
+$("pwReopen").onclick = () => api("license/buy", { plan: lic.plan }).catch(() => {});
+$("pwBack").onclick = () => { if (lic.poll) { clearInterval(lic.poll); lic.poll = null; } pwStage("buy"); };
+$("pwHave").onclick = () => { $("pwCodeBox").hidden = !$("pwCodeBox").hidden; if (!$("pwCodeBox").hidden) setTimeout(() => $("pwCode").focus(), 50); };
+$("pwClaim").onclick = () => busy($("pwClaim"), "Checking…", async () => {
+  $("pwErr").textContent = "";
+  try { const r = await api("license/claim", { code: $("pwCode").value }); lic.st = r; renderPill(r); if (r.kind === "member") celebrate(); }
+  catch (e) { $("pwErr").textContent = e.message; }
+});
+$("pwCode").addEventListener("keydown", e => { if (e.key === "Enter") $("pwClaim").click(); });
+addEventListener("keydown", e => { if (e.key === "Escape" && $("pw").classList.contains("open")) pwClose(); });
+refreshLicense(false).then(st => { if (st && st.kind === "expired") setTimeout(() => pwOpen("buy"), 900); });
+setInterval(() => refreshLicense(false), 60000);
+
 api("settings").then(s => { settings = s || {}; ready = new Set(settings.readyDevices || []); })
   .catch(() => {}).finally(() => { pollDevices(); pollState(); });
 };
 </script>
+
+<div class="pw" id="pw" aria-hidden="true">
+  <div class="pw-bg" data-pwclose></div>
+  <div class="pw-card" role="dialog" aria-modal="true" aria-labelledby="pwTitle">
+    <div class="pw-in">
+      <button class="pw-x" data-pwclose aria-label="Close"><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1 1l12 12M13 1L1 13"/></svg></button>
+      <div class="pw-conf" id="pwConf"></div>
+      <div class="pw-st" data-pw="buy">
+        <div class="pw-kick"><i></i><span id="pwKick">MEMBERSHIP</span></div>
+        <h2 id="pwTitle">Your free day is over.</h2>
+        <p class="lead" id="pwLead">Hope you enjoyed it. Get a membership to keep setting your location and travelling anywhere.</p>
+        <div class="pw-bill" role="radiogroup" aria-label="Billing">
+          <span class="pp"></span>
+          <button role="radio" aria-checked="true" data-pp="month">Monthly</button>
+          <button role="radio" aria-checked="false" data-pp="year">Yearly · <span id="pwSave">Save 54%</span></button>
+        </div>
+        <div class="pw-price"><b id="pwAmt">$9</b><span id="pwPer">/ month</span></div>
+        <p class="pw-sub" id="pwSub">Cancel anytime.</p>
+        <ul class="pw-perks">
+          <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Unlimited locations and trips</li>
+          <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Every update, Mac and Windows</li>
+          <li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="pwMethods">Card, PayPal or Apple Pay</span></li>
+        </ul>
+        <button class="btn primary big" id="pwBuy">Continue on spoofme.net</button>
+        <button class="pw-link" id="pwHave">I already bought it</button>
+        <div id="pwCodeBox" hidden>
+          <div class="pw-code"><input id="pwCode" placeholder="txn_… or sub_…" autocomplete="off" spellcheck="false"><button class="btn primary" id="pwClaim">Unlock</button></div>
+          <p class="pw-err" id="pwErr"></p>
+        </div>
+      </div>
+      <div class="pw-st hide" data-pw="wait">
+        <div class="pw-wait">
+          <div class="ring"></div>
+          <h2 style="font-size:24px">Finish checkout in your browser</h2>
+          <p class="lead">We opened spoofme.net. As soon as your payment goes through, SpoofMe unlocks here by itself.</p>
+          <button class="pw-link" id="pwReopen">Browser didn't open? Open it again</button>
+          <button class="pw-link" id="pwBack">Back</button>
+        </div>
+      </div>
+      <div class="pw-st hide" data-pw="done">
+        <div class="pw-done">
+          <div class="chk"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="40"/><path d="M26 43l11 11 21-23"/></svg></div>
+          <h2>Thank you! You're a member.</h2>
+          <p class="lead" id="pwDoneText">SpoofMe is fully unlocked. Go anywhere.</p>
+          <button class="btn primary big" data-pwclose>Let's go</button>
+        </div>
+      </div>
+      <div class="pw-st hide" data-pw="member">
+        <div class="pw-kick"><i></i><span>MEMBER</span></div>
+        <h2>You're all set.</h2>
+        <p class="lead" id="pwMemberText">Your membership is active.</p>
+        <button class="btn primary big" data-pwclose>Close</button>
+        <button class="pw-link" id="pwManage">Cancel or get a refund</button>
+      </div>
+    </div>
+  </div>
+</div>
 </body>
 </html>
