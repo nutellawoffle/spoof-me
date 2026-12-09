@@ -42,6 +42,10 @@
   .dot.warn { background: var(--warn); }
   select.dev-select { margin-top: 12px; width: 100%; }
 
+  .conn { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--muted); }
+  .conn-seg { display: inline-flex; padding: 2px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); }
+  .conn-seg button { appearance: none; border: 0; background: transparent; color: var(--muted); font: 500 12px "Geist", sans-serif; padding: 5px 10px; border-radius: 999px; cursor: pointer; }
+  .conn-seg button[aria-checked="true"] { background: var(--raise); color: var(--text); }
   .setup { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 12px; }
   .step { display: grid; grid-template-columns: 22px 1fr; gap: 10px; font-size: 13px; }
   .step .n { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line2); display: grid; place-items: center; font-size: 11px; color: var(--muted); }
@@ -344,11 +348,13 @@
         <div class="dev-icon"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></div>
         <div style="min-width:0">
           <div class="dev-name" id="devName">Looking for your iPhone…</div>
-          <div class="dev-sub"><span class="dot" id="devDot"></span><span id="devSub">Connect it with a cable</span></div>
+          <div class="dev-sub"><span class="dot" id="devDot"></span><span id="devSub">Connect it with a cable or Wi-Fi</span></div>
         </div>
       </div>
       <button class="dev-switch" id="devSwitch" hidden aria-expanded="false"><span id="devCount">2 iPhones connected</span><span class="chev">Switch ▾</span></button>
       <div class="dev-list" id="devList" hidden role="listbox" aria-label="Connected iPhones"></div>
+      <div class="conn" title="After the first setup with a cable, SpoofMe can also reach your iPhone over the same Wi-Fi."><span>Connect with</span>
+        <span class="conn-seg" id="connSeg" role="radiogroup" aria-label="How SpoofMe connects"><button role="radio" data-c="auto" aria-checked="true">Cable or Wi-Fi</button><button role="radio" data-c="cable" aria-checked="false">Cable only</button></span></div>
       <div class="setup" id="setup"></div>
     </div>
 
@@ -936,7 +942,7 @@ function applyState(s) {
   $("mapDot").className = "dot" + (s.mode === "real" ? "" : " on");
   if (s.position) {
     (s.mode === "travel" && was === "travel" ? here.glideTo(s.position, 600) : here.setLatLng(s.position)).addTo();
-    $("coordText").textContent = (s.mode === "travel" ? "Moving · " : s.mode === "paused" ? "Paused · " : "") + fmtC(...s.position);
+    $("coordText").textContent = s.link === "lost" ? "Reconnecting to your iPhone…" : (s.mode === "travel" ? "Moving · " : s.mode === "paused" ? "Paused · " : "") + fmtC(...s.position);
     if (!flewOnce) { map.jumpTo({ center: [s.position[1], s.position[0]], zoom: 13 }); flewOnce = true; }
   } else { here.remove(); $("coordText").textContent = "Using your real location"; }
 
@@ -1027,7 +1033,7 @@ $("devList").addEventListener("click", async e => {
 function renderDevice(d, info) {
   const steps = [];
   if (!d) {
-    $("devName").textContent = "No iPhone connected"; $("devDot").className = "dot"; $("devSub").textContent = "Plug it in with a data cable";
+    $("devName").textContent = "No iPhone connected"; $("devDot").className = "dot"; $("devSub").textContent = settings.connection === "cable" ? "Plug it in with a data cable" : "Plug it in, or use the same Wi-Fi after setup";
     steps.push({ done: false, t: "Connect your iPhone", p: info.platform === "Windows" ? "Use a data cable and unlock it. Windows also needs Apple Devices from the Microsoft Store." : "Use a data cable, unlock it and tap Trust if it asks." });
   } else {
     $("devName").textContent = devLabel(d);
@@ -1287,7 +1293,15 @@ addEventListener("keydown", e => { if (e.key === "Escape" && $("pw").classList.c
 refreshLicense(false).then(st => { if (st && st.kind === "expired") setTimeout(() => pwOpen("buy"), 900); });
 setInterval(() => refreshLicense(false), 60000);
 
-api("settings").then(s => { settings = s || {}; ready = new Set(settings.readyDevices || []); })
+function renderConn() { $("connSeg").querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.c === (settings.connection || "auto")))); }
+$("connSeg").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-c]"); if (!b || b.dataset.c === (settings.connection || "auto")) return;
+  settings.connection = b.dataset.c; renderConn();
+  try { await api("settings", { connection: settings.connection }); } catch {}
+  toast(settings.connection === "cable" ? "SpoofMe will only use the cable." : "SpoofMe will use the cable, or Wi-Fi when there's no cable.");
+  pollDevices();
+});
+api("settings").then(s => { settings = s || {}; ready = new Set(settings.readyDevices || []); renderConn(); })
   .catch(() => {}).finally(() => { pollDevices(); pollState(); });
 };
 </script>
