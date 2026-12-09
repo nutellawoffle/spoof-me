@@ -61,7 +61,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "--selftest":
             failed += 1
             out.write(f"FAILED  {mod}: {e!r}\n")
     static = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
-    for f in ("index.html", "vendor/leaflet.js"):
+    for f in ("index.html", "vendor/maplibre-gl.js"):
         found = os.path.exists(os.path.join(static, f))
         failed += not found
         out.write(f"{'ok' if found else 'MISSING'}      static/{f}\n")
@@ -84,7 +84,7 @@ def fetch(req, timeout):
     return urllib.request.urlopen(req, timeout=timeout, context=SSL_CTX)
 
 APP_NAME = "SpoofMe"
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 DEMO = "--demo" in sys.argv or os.environ.get("SPOOFME_DEMO") == "1"
 FROZEN = getattr(sys, "frozen", False)
 HERE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
