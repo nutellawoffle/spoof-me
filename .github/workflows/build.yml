@@ -55,8 +55,8 @@ jobs:
       - name: Bundle the map library
         run: |
           mkdir -p static/vendor
-          curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js -o static/vendor/leaflet.js
-          curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css -o static/vendor/leaflet.css
+          curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js -o static/vendor/maplibre-gl.js
+          curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css -o static/vendor/maplibre-gl.css
 
       - name: Find every library pymobiledevice3 needs
         run: |
