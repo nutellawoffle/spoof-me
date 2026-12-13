@@ -54,7 +54,18 @@ final class Engine: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     func start() {
         guard !started else { return }
-        let r = sm_start(pairingURL.path, host)
+        status = "Looking for your iPhone's pairing service…"
+        PortFinder.find { [weak self] port in self?.begin(port ?? 0) }
+    }
+
+    /// Looks the port up again (it can change after a restart) and hands it to the core.
+    func refreshPort() {
+        PortFinder.find { port in if let port { sm_set_port(port) } }
+    }
+
+    private func begin(_ port: UInt16) {
+        guard !started else { return }
+        let r = sm_start(pairingURL.path, host, port)
         switch r {
         case 0, 3: started = true; status = "Ready. Pick a place."
         case 1: status = "That pairing file isn't valid. Make a new one with SpoofMe on your computer."
@@ -65,6 +76,7 @@ final class Engine: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     func set(_ c: CLLocationCoordinate2D) {
         guard started else { return }
+        if status.hasPrefix("Can't connect") { refreshPort() }
         sm_set(c.latitude, c.longitude)
         active = c
         keepAlive(true)
