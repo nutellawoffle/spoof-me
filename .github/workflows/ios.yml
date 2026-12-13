@@ -7,7 +7,7 @@ on:
 
 jobs:
   ios:
-    runs-on: macos-26
+    runs-on: macos-15-intel
     permissions:
       contents: write
     defaults:
