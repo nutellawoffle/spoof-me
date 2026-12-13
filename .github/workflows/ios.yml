@@ -1,0 +1,39 @@
+name: Build iPhone app
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+
+jobs:
+  ios:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust for iPhone
+        run: rustup target add aarch64-apple-ios
+      - name: Build the location core
+        run: cd core && cargo build --release --target aarch64-apple-ios
+      - name: Make the Xcode project
+        run: |
+          brew install xcodegen librsvg
+          rsvg-convert -w 1024 -h 1024 icon.svg -o App/Assets.xcassets/AppIcon.appiconset/icon.png
+          xcodegen generate
+      - name: Build the app
+        run: |
+          xcodebuild -project SpoofMe.xcodeproj -scheme SpoofMe -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -40
+          test -d build/Build/Products/Release-iphoneos/SpoofMe.app
+      - name: Package the .ipa
+        run: |
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/SpoofMe.app Payload/
+          zip -qry SpoofMe-iPhone.ipa Payload
+          ls -la SpoofMe-iPhone.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SpoofMe-iPhone
+          path: ios/SpoofMe-iPhone.ipa
