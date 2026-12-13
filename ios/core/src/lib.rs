@@ -2,16 +2,15 @@
 //! (through the LocalDevVPN loopback tunnel) and keeps the simulated location set.
 
 use std::ffi::{CStr, CString, c_char};
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use idevice::dvt::location_simulation::LocationSimulationClient;
 use idevice::dvt::remote_server::RemoteServerClient;
-use idevice::pairing_file::PairingFile;
-use idevice::provider::TcpProvider;
+use idevice::RsdService;
+use idevice::remote_pairing::{RemotePairingClient, RpPairingFile, RpPairingSocket, connect_tls_psk_tunnel_native};
 use idevice::rsd::RsdHandshake;
-use idevice::{IdeviceService, RsdService, core_device_proxy::CoreDeviceProxy};
 use tokio::sync::Notify;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -24,7 +23,16 @@ enum Want {
 struct Shared {
     want: Mutex<Want>,
     status: Mutex<String>,
+    port: Mutex<u16>,
     notify: Notify,
+}
+
+/// Remote Pairing service port on this iPhone (found by the app via Bonjour). 0 = default.
+#[unsafe(no_mangle)]
+pub extern "C" fn sm_set_port(port: u16) {
+    if let Some(s) = STATE.get() {
+        *s.port.lock().unwrap() = if port == 0 { 49152 } else { port };
+    }
 }
 
 static STATE: OnceLock<Arc<Shared>> = OnceLock::new();
@@ -36,15 +44,15 @@ fn set_status(s: &Shared, msg: impl Into<String>) {
 /// Starts the background worker. Returns 0 on success, 1 if the pairing file
 /// can't be read, 2 if the host address is invalid, 3 if already started.
 #[unsafe(no_mangle)]
-pub extern "C" fn sm_start(pairing_path: *const c_char, host: *const c_char) -> i32 {
+pub extern "C" fn sm_start(pairing_path: *const c_char, host: *const c_char, port: u16) -> i32 {
     if STATE.get().is_some() {
         return 3;
     }
     let path = unsafe { CStr::from_ptr(pairing_path) }.to_string_lossy().into_owned();
     let host = unsafe { CStr::from_ptr(host) }.to_string_lossy().into_owned();
-    let pairing = match PairingFile::read_from_file(&path) {
-        Ok(p) => p,
-        Err(_) => return 1,
+    let pairing = match std::fs::read(&path).ok().and_then(|b| RpPairingFile::from_bytes(&b).ok()) {
+        Some(p) => p,
+        None => return 1,
     };
     let addr: IpAddr = match host.parse() {
         Ok(a) => a,
@@ -53,6 +61,7 @@ pub extern "C" fn sm_start(pairing_path: *const c_char, host: *const c_char) -> 
     let shared = Arc::new(Shared {
         want: Mutex::new(Want::Idle),
         status: Mutex::new("Ready".into()),
+        port: Mutex::new(if port == 0 { 49152 } else { port }),
         notify: Notify::new(),
     });
     let _ = STATE.set(shared.clone());
@@ -93,16 +102,15 @@ pub extern "C" fn sm_free(p: *mut c_char) {
     }
 }
 
-async fn worker(s: Arc<Shared>, addr: IpAddr, pairing: PairingFile) {
+async fn worker(s: Arc<Shared>, addr: IpAddr, mut pairing: RpPairingFile) {
     loop {
         let want = *s.want.lock().unwrap();
         if want == Want::Idle {
             s.notify.notified().await;
             continue;
         }
-        let provider = TcpProvider { addr, scope_id: None, pairing_file: pairing.clone(), label: "spoofme".into() };
         set_status(&s, "Connecting to your iPhone…");
-        match session(&s, &provider).await {
+        match session(&s, addr, &mut pairing).await {
             Ok(()) => {}
             Err(e) => {
                 set_status(&s, format!("Can't connect: {e}. Is LocalDevVPN on?"));
@@ -115,10 +123,32 @@ async fn worker(s: Arc<Shared>, addr: IpAddr, pairing: PairingFile) {
     }
 }
 
-async fn session(s: &Shared, provider: &TcpProvider) -> Result<(), String> {
-    let proxy = CoreDeviceProxy::connect(provider).await.map_err(|e| format!("tunnel ({e})"))?;
-    let rsd_port = proxy.tunnel_info().server_rsd_port;
-    let adapter = proxy.create_software_tunnel().map_err(|e| format!("software tunnel ({e})"))?;
+async fn session(s: &Shared, addr: IpAddr, pairing: &mut RpPairingFile) -> Result<(), String> {
+    let port = *s.port.lock().unwrap();
+    let t = Duration::from_secs(10);
+    let stream = tokio::time::timeout(t, tokio::net::TcpStream::connect(SocketAddr::new(addr, port)))
+        .await
+        .map_err(|_| "pairing service timed out".to_string())?
+        .map_err(|e| format!("pairing service on port {port} ({e})"))?;
+    let mut rpc = RemotePairingClient::new(RpPairingSocket::new(stream), "SpoofMe");
+    rpc.connect(pairing, async || "000000".to_string())
+        .await
+        .map_err(|e| format!("pairing ({e}). Make a new pairing file"))?;
+    let tunnel_port = rpc.create_tcp_listener().await.map_err(|e| format!("tunnel listener ({e})"))?;
+    let tstream = tokio::time::timeout(t, tokio::net::TcpStream::connect(SocketAddr::new(addr, tunnel_port)))
+        .await
+        .map_err(|_| "tunnel timed out".to_string())?
+        .map_err(|e| format!("tunnel ({e})"))?;
+    let tunnel = connect_tls_psk_tunnel_native(tstream, rpc.encryption_key())
+        .await
+        .map_err(|e| format!("secure tunnel ({e})"))?;
+    let client_ip: IpAddr = tunnel.info.client_address.parse().map_err(|e| format!("tunnel address ({e})"))?;
+    let server_ip: IpAddr = tunnel.info.server_address.parse().map_err(|e| format!("tunnel address ({e})"))?;
+    let mtu = tunnel.info.mtu as usize;
+    let rsd_port = tunnel.info.server_rsd_port;
+    let raw = tunnel.into_inner();
+    let mut adapter = idevice::tcp::adapter::Adapter::new(Box::new(raw), client_ip, server_ip);
+    adapter.set_mss(mtu.min(8192) - 60);
     let mut adapter = adapter.to_async_handle();
     let stream = adapter.connect(rsd_port).await.map_err(|e| format!("RSD ({e})"))?;
     let mut handshake = RsdHandshake::new(stream).await.map_err(|e| format!("handshake ({e})"))?;
