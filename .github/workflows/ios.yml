@@ -8,6 +8,8 @@ on:
 jobs:
   ios:
     runs-on: macos-15
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: ios
@@ -37,3 +39,11 @@ jobs:
         with:
           name: SpoofMe-iPhone
           path: ios/SpoofMe-iPhone.ipa
+      - name: Publish for testing
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-latest
+          name: SpoofMe for iPhone (test build)
+          prerelease: true
+          make_latest: false
+          files: ios/SpoofMe-iPhone.ipa
