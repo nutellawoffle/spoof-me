@@ -19,6 +19,8 @@
   <key>UIBackgroundModes</key><array><string>location</string></array>
   <key>NSLocationWhenInUseUsageDescription</key><string>SpoofMe keeps running in the background while a location is set, so your new location stays on.</string>
   <key>NSLocationAlwaysAndWhenInUseUsageDescription</key><string>SpoofMe keeps running in the background while a location is set, so your new location stays on.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>SpoofMe connects to this iPhone's own developer service (through LocalDevVPN) to change its location.</string>
+  <key>NSBonjourServices</key><array><string>_remotepairing._tcp</string></array>
   <key>UIFileSharingEnabled</key><true/>
   <key>LSSupportsOpeningDocumentsInPlace</key><true/>
 </dict>
