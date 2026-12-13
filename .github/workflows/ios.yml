@@ -21,9 +21,25 @@ jobs:
         run: cd core && cargo build --release --target aarch64-apple-ios
       - name: Make the Xcode project
         run: |
-          brew install xcodegen librsvg
-          rsvg-convert -w 1024 -h 1024 icon.svg -o App/Assets.xcassets/AppIcon.appiconset/icon.png
-          xcodegen generate
+          curl -sL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q /tmp/xcodegen.zip -d /tmp
+          python3 - <<'PY'
+          import zlib, struct, math
+          W=1024; rows=[]
+          for y in range(W):
+              r=bytearray([0])
+              for x in range(W):
+                  d=math.hypot(x-512,y-470)
+                  if d<250 and not d<110: r+=bytes((0x8B,0xF0,0xC8))
+                  elif d<110: r+=bytes((0x09,0x09,0x0B))
+                  elif y>470 and abs(x-512)<(760-y)*0.62 and y<760: r+=bytes((0x8B,0xF0,0xC8))
+                  else: r+=bytes((0x09,0x09,0x0B))
+              rows.append(bytes(r))
+          def ch(t,d): return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d))
+          png=b'\x89PNG\r\n\x1a\n'+ch(b'IHDR',struct.pack('>IIBBBBB',W,W,8,2,0,0,0))+ch(b'IDAT',zlib.compress(b''.join(rows),9))+ch(b'IEND',b'')
+          open('App/Assets.xcassets/AppIcon.appiconset/icon.png','wb').write(png)
+          PY
+          /tmp/xcodegen/bin/xcodegen generate
       - name: Build the app
         run: |
           xcodebuild -project SpoofMe.xcodeproj -scheme SpoofMe -configuration Release \
