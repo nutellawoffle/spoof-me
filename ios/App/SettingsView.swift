@@ -143,12 +143,15 @@ struct SettingsView: View {
             }
             Text(engine.status).font(.footnote).foregroundStyle(.secondary).textSelection(.enabled)
             NavigationLink { TunnelView() } label: { row("network", .mint2, "Tunnel app", engine.tunnelName) }
+            Button { engine.pairOnDevice(fresh: engine.hasPairing) } label: {
+                row(engine.hasPairing ? "checkmark.circle.fill" : "link.badge.plus", engine.hasPairing ? Color.mint2 : Color.warn,
+                    engine.hasPairing ? "Pair this iPhone again" : "Pair this iPhone", engine.hasPairing ? "Paired" : "Needed")
+            }
             Button {
                 dismiss()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { importing = true }
             } label: {
-                row(engine.hasPairing ? "checkmark.circle.fill" : "doc.badge.plus", engine.hasPairing ? Color.mint2 : Color.warn,
-                    engine.hasPairing ? "Import new pairing file" : "Import pairing file", engine.hasPairing ? "Imported" : "Needed")
+                row("doc.badge.plus", .secondary, "Import a pairing file instead", "")
             }
             HStack {
                 row("internaldrive", engine.ddi.ready ? Color.mint2 : (engine.ddi.failed ? Color.warn : Color.secondary), "Developer image",
@@ -351,23 +354,23 @@ struct FixView: View {
     }
 
     private var title: String {
-        if !engine.hasPairing { return "Finish setting up" }
+        if engine.conn == .awaitingTrust { return "Tap Allow on your iPhone" }
+        if !engine.hasPairing { return "Pair this iPhone" }
         switch engine.conn {
         case .needsDeveloperMode: return "Turn on Developer Mode"
         case .needsImage: return "Getting your iPhone ready"
-        case .badPairing: return "New pairing file needed"
+        case .badPairing: return "Pair this iPhone again"
         default: return "SpoofMe isn't connected"
         }
     }
 
     @ViewBuilder private var content: some View {
-        if !engine.hasPairing {
-            steps(["Make a pairing file with iloader on your computer (Pairing File › Export).",
-                   "Send it to this iPhone with AirDrop, Mail or iCloud Drive.",
-                   "Tap Import below and pick the file."])
-            BigButton(title: "Import pairing file", icon: "doc.badge.plus", style: .secondary) {
-                dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { importing = true }
-            }
+        if engine.conn == .awaitingTrust {
+            steps(["An alert is showing on your iPhone, asking to allow pairing.",
+                   "Tap Allow (or Trust) and enter your passcode.",
+                   "SpoofMe connects by itself right after."])
+        } else if !engine.hasPairing || engine.conn == .badPairing {
+            pairing
         } else {
             switch engine.conn {
             case .needsDeveloperMode:
@@ -382,13 +385,6 @@ struct FixView: View {
                 if engine.ddi.failed {
                     BigButton(title: "Retry download", icon: "arrow.down.circle", style: .secondary) { engine.ddi.fetchIfNeeded() }
                 }
-            case .badPairing:
-                steps(["Your iPhone didn't accept the pairing file. This happens after an iOS update or a reset.",
-                       "Make a new one with iloader (Pairing File › Export) and send it to this iPhone.",
-                       "Import it in SpoofMe, then close and reopen SpoofMe."])
-                BigButton(title: "Import new pairing file", icon: "doc.badge.plus", style: .secondary) {
-                    dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { importing = true }
-                }
             default:
                 steps([engine.tunnelApp == "wireguard"
                        ? "Open WireGuard and switch on the SpoofMe tunnel. The VPN icon should show at the top of the screen."
@@ -398,6 +394,24 @@ struct FixView: View {
                        "Come back and tap Try again."])
             }
         }
+    }
+
+    /// Pair right on the iPhone. The pairing file from iloader stays as a fallback.
+    @ViewBuilder private var pairing: some View {
+        steps(["Make sure \(engine.tunnelName) is on (the VPN icon shows at the top).",
+               "Tap Pair this iPhone below.",
+               "Your iPhone shows an alert: tap Allow (or Trust) and enter your passcode.",
+               "Done. SpoofMe remembers it, so you only do this once."])
+        BigButton(title: "Pair this iPhone", icon: "link", style: .primary) {
+            engine.pairOnDevice(fresh: engine.conn == .badPairing); Haptic.tap()
+        }
+        Button {
+            dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { importing = true }
+        } label: {
+            Label("Have a pairing file from iloader? Import it", systemImage: "doc.badge.plus").font(.footnote.weight(.semibold))
+        }
+        Text("Pairing right on the iPhone needs a recent iOS (26 or later). On older iOS, import a pairing file made with iloader on your computer.")
+            .font(.caption).foregroundStyle(.secondary)
     }
 
     private func steps(_ list: [String]) -> some View {

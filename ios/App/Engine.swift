@@ -6,13 +6,13 @@ import Combine
 /// Connection to this iPhone's developer services, plus teleport and travel.
 final class Engine: NSObject, ObservableObject, CLLocationManagerDelegate {
     enum Conn: Int {
-        case notStarted = 0, connecting, connected, spoofing, error, needsDeveloperMode, needsImage, badPairing
+        case notStarted = 0, connecting, connected, spoofing, error, needsDeveloperMode, needsImage, badPairing, awaitingTrust
 
         var ok: Bool { self == .connected || self == .spoofing }
     }
 
     @Published var conn: Conn = .notStarted
-    @Published var status = "Import your pairing file to start"
+    @Published var status = "Pair SpoofMe with this iPhone to start"
     @Published var hasPairing = false
     @Published var active: CLLocationCoordinate2D?
     @Published var trip: Trip?
@@ -108,6 +108,15 @@ final class Engine: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
     }
 
+    /// Pairs SpoofMe with this iPhone right here: iOS shows an Allow / Trust alert,
+    /// and the pairing is saved, so no computer or pairing file is needed.
+    func pairOnDevice(fresh: Bool = false) {
+        if fresh { try? FileManager.default.removeItem(at: pairingURL); hasPairing = false }
+        conn = .connecting
+        status = "Starting pairing…"
+        if started { refreshPort(); sm_connect() } else { start() }
+    }
+
     // MARK: Connection
 
     func start() {
@@ -129,7 +138,7 @@ final class Engine: NSObject, ObservableObject, CLLocationManagerDelegate {
             if let a = active { sm_set(a.latitude, a.longitude); keepAlive(true) }
         case 1:
             conn = .badPairing
-            status = "That pairing file isn't valid. Export a new one with iloader."
+            status = "That pairing file isn't valid. Tap Pair this iPhone to make a new one."
         case 2:
             conn = .error
             status = "The tunnel address in Settings isn't valid."
@@ -168,6 +177,7 @@ final class Engine: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
         let c = Conn(rawValue: Int(sm_state())) ?? .error
         if c != conn { conn = c }
+        if !hasPairing, FileManager.default.fileExists(atPath: pairingURL.path) { hasPairing = true }
         if c == .error { refreshPort() }
     }
 

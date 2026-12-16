@@ -16,7 +16,7 @@ enum Guides {
         intro: "SpoofMe uses the location tool built into iOS for app developers. It's the same feature Xcode uses, so nothing is hacked or jailbroken.",
         steps: [
             "LocalDevVPN (or WireGuard) makes a private tunnel that stays inside your iPhone. SpoofMe uses it to reach your iPhone's developer tools without a computer. None of your internet traffic goes through it.",
-            "Your pairing file is the key that lets SpoofMe use those tools. It stays on your iPhone.",
+            "Pairing (you tap Allow once) is the key that lets SpoofMe use those tools. It stays on your iPhone.",
             "When you set a location, every app sees it: Maps, Find My, Snapchat, games and so on.",
             "Keep SpoofMe running in the background. If you swipe it away in the app switcher, your real location comes back.",
             "Tap Real Location anytime to go back. Restarting your iPhone also brings it back."
@@ -34,8 +34,9 @@ enum Guides {
             "Plug your iPhone in with a cable, open iloader and sign in with an Apple ID. A free one works. Apple may ask you to tap Allow on your iPhone.",
             "Pick your iPhone in iloader, choose Import IPA and select SpoofMe-iPhone.ipa.",
             "On your iPhone, open Settings › General › VPN & Device Management, tap your Apple ID and tap Trust.",
-            "In iloader, open Pairing File and tap Export. Send the file to your iPhone with AirDrop, Mail or iCloud Drive.",
-            "Open SpoofMe, tap Import and pick the pairing file. Allow Local Network when asked. Done!"
+            "Open SpoofMe, allow Local Network when asked, and tap Pair this iPhone.",
+            "Your iPhone shows an alert: tap Allow (or Trust) and enter your passcode. Done!",
+            "On iOS older than 26: in iloader open Pairing File › Export, send the file to your iPhone and tap Import in SpoofMe instead."
         ],
         note: "Use the same Apple ID every time you refresh SpoofMe.")
 
@@ -60,7 +61,7 @@ enum Guides {
             "Developer Mode is on: Settings › Privacy & Security › Developer Mode.",
             "Close SpoofMe from the app switcher and open it again.",
             "Still stuck? Restart your iPhone, turn your tunnel on, then open SpoofMe while online.",
-            "If it says the pairing file was refused, make a new pairing file (see below)."
+            "If it says the pairing was refused, pair this iPhone again (see below)."
         ])
 
     static let afterRestart = Guide(
@@ -73,16 +74,15 @@ enum Guides {
         ])
 
     static let pairing = Guide(
-        id: "pairing", title: "Make a new pairing file", icon: "key.fill", color: .ghost,
-        intro: "You need a new one after updating iOS, after resetting \"Location & Privacy\" or trusted computers, or if SpoofMe says the pairing file was refused.",
+        id: "pairing", title: "Pair this iPhone again", icon: "key.fill", color: .ghost,
+        intro: "Pair again after updating iOS, after resetting \"Location & Privacy\", or if SpoofMe says the pairing was refused.",
         steps: [
-            "Plug your iPhone into your computer and open iloader.",
-            "Pick your iPhone and tap Trust on the iPhone if asked.",
-            "Open Pairing File and tap Export. Send the file to your iPhone.",
-            "In SpoofMe, open Settings › Import pairing file and pick the new file.",
-            "Close SpoofMe fully and open it again."
+            "Turn your tunnel on (LocalDevVPN or WireGuard).",
+            "In SpoofMe, open Settings › Pair this iPhone again.",
+            "Tap Allow (or Trust) on the alert and enter your passcode.",
+            "On iOS older than 26: use iloader on your computer instead (Pairing File › Export), send the file to your iPhone and tap Import a pairing file instead in SpoofMe's Settings."
         ],
-        note: "Your pairing file gives full access to your iPhone. Never share it, and never send it to anyone, including support.")
+        note: "The pairing gives SpoofMe access to your iPhone's developer tools. It stays on your iPhone. Never share a pairing file with anyone, including support.")
 
     static let membership = Guide(
         id: "membership", title: "Membership & billing", icon: "creditcard.fill", color: .mint2,

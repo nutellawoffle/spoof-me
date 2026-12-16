@@ -153,9 +153,12 @@ struct ContentView: View {
     }
 
     @ViewBuilder private var banners: some View {
-        if !engine.hasPairing {
-            Banner(icon: "doc.badge.plus", tint: .warn, title: "Finish setting up",
-                   text: "Import your pairing file so SpoofMe can connect.", action: "Import") { importing = true }
+        if engine.conn == .awaitingTrust {
+            Banner(icon: "lock.shield", tint: .mint2, title: "Tap Allow on your iPhone",
+                   text: "Approve the alert and enter your passcode to pair SpoofMe.", action: nil) {}
+        } else if !engine.hasPairing {
+            Banner(icon: "link.badge.plus", tint: .warn, title: "Finish setting up",
+                   text: "Pair SpoofMe with this iPhone. It takes a few seconds.", action: "Pair") { sheet = .fix }
         } else if !engine.conn.ok && engine.conn != .notStarted {
             let connecting = engine.conn == .connecting
             Banner(icon: connecting ? "antenna.radiowaves.left.and.right" : "exclamationmark.triangle.fill",
@@ -180,7 +183,7 @@ struct ContentView: View {
         switch engine.conn {
         case .needsDeveloperMode: return "Turn on Developer Mode"
         case .needsImage: return "Getting your iPhone ready"
-        case .badPairing: return "Pairing file needs replacing"
+        case .badPairing: return "Pair this iPhone again"
         default: return "Not connected"
         }
     }
@@ -554,7 +557,8 @@ struct ConnectionPill: View {
     @EnvironmentObject var engine: Engine
     var body: some View {
         let (color, text): (Color, String) = {
-            if !engine.hasPairing { return (Color.warn, "Not set up") }
+            if engine.conn == .awaitingTrust { return (Color.mint2, "Waiting for Allow…") }
+            if !engine.hasPairing { return (Color.warn, "Not paired") }
             switch engine.conn {
             case .spoofing: return (Color.mint2, engine.trip != nil ? "Travelling" : "Location active")
             case .connected: return (Color.mint2, "Connected")
