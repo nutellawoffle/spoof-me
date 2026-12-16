@@ -9,3 +9,4 @@ void sm_clear(void);
 int sm_state(void);
 char *sm_status(void);
 void sm_free(char *p);
+void sm_wg_start(void);

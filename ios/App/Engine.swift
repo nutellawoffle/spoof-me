@@ -16,6 +16,30 @@ final class Engine: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var hasPairing = false
     @Published var active: CLLocationCoordinate2D?
     @Published var trip: Trip?
+    /// Which app makes the on-device tunnel: "localdevvpn" or "wireguard".
+    @Published var tunnelApp: String = UserDefaults.standard.string(forKey: "tunnelApp") ?? "localdevvpn" {
+        didSet { UserDefaults.standard.set(tunnelApp, forKey: "tunnelApp") }
+    }
+    var tunnelName: String { tunnelApp == "wireguard" ? "WireGuard" : "LocalDevVPN" }
+
+    static let wireGuardConfig = """
+    [Interface]
+    PrivateKey = WCK7xj+wOkk2cpIw4BVh1CZG78hcxVM1+BPL7g4vTmM=
+    Address = 10.7.0.0/32
+
+    [Peer]
+    PublicKey = +r7t7r7wJvd3Rg/oRXeSNcKOuARMBGTGwKZgqatIsVo=
+    AllowedIPs = 10.7.0.1/32
+    Endpoint = 127.0.0.1:51820
+    """
+
+    /// SpoofMe.conf in SpoofMe's Documents folder, ready to share to the WireGuard app.
+    var wireGuardFile: URL {
+        let u = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("SpoofMe.conf")
+        if !FileManager.default.fileExists(atPath: u.path) { try? Engine.wireGuardConfig.write(to: u, atomically: true, encoding: .utf8) }
+        return u
+    }
+
     @Published var host: String = UserDefaults.standard.string(forKey: "host") ?? "10.7.0.1" {
         didSet { UserDefaults.standard.set(host, forKey: "host") }
     }
@@ -34,6 +58,7 @@ final class Engine: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     override init() {
         super.init()
+        sm_wg_start()   // loopback peer for the WireGuard option; harmless otherwise
         keeper.delegate = self
         keeper.desiredAccuracy = kCLLocationAccuracyThreeKilometers
         keeper.pausesLocationUpdatesAutomatically = false

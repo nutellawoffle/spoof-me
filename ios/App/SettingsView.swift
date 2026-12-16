@@ -142,6 +142,7 @@ struct SettingsView: View {
                 Button("Reconnect") { engine.wake() }.font(.footnote.weight(.semibold))
             }
             Text(engine.status).font(.footnote).foregroundStyle(.secondary).textSelection(.enabled)
+            NavigationLink { TunnelView() } label: { row("network", .mint2, "Tunnel app", engine.tunnelName) }
             Button {
                 dismiss()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { importing = true }
@@ -156,7 +157,7 @@ struct SettingsView: View {
             }
             NavigationLink { AdvancedView() } label: { row("slider.horizontal.3", .secondary, "Advanced", "") }
         } header: { Text("Connection") } footer: {
-            Text("Keep LocalDevVPN connected while you use SpoofMe. If something's wrong, open Help › If it says Not connected.")
+            Text("Keep \(engine.tunnelName) connected while you use SpoofMe. If something's wrong, open Help › If it says Not connected.")
         }
     }
 
@@ -326,12 +327,15 @@ struct FixView: View {
                     content
                     HStack(spacing: 10) {
                         BigButton(title: "Try again", icon: "arrow.clockwise", style: .primary) { engine.wake(); Haptic.tap() }
-                        Link(destination: Links.localDevVPN) {
-                            Label("LocalDevVPN", systemImage: "network").font(.body.weight(.semibold))
+                        Link(destination: engine.tunnelApp == "wireguard" ? Links.wireGuard : Links.localDevVPN) {
+                            Label(engine.tunnelName, systemImage: "network").font(.body.weight(.semibold))
                                 .frame(maxWidth: .infinity).frame(height: 52)
                                 .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                         }
                         .foregroundStyle(.primary)
+                    }
+                    NavigationLink { TunnelView() } label: {
+                        Label("LocalDevVPN not in your App Store? Use WireGuard", systemImage: "network").font(.footnote.weight(.semibold))
                     }
                     NavigationLink { GuideView(guide: Guides.notConnected) } label: {
                         Label("Full troubleshooting guide", systemImage: "questionmark.circle").font(.footnote.weight(.semibold))
@@ -370,7 +374,7 @@ struct FixView: View {
                 steps(["Open Settings › Privacy & Security › Developer Mode.",
                        "Turn it on and tap Restart.",
                        "After the restart, tap Turn On and enter your passcode.",
-                       "Turn LocalDevVPN on again, then come back here."])
+                       "Turn \(engine.tunnelName) on again, then come back here."])
             case .needsImage:
                 steps(["Your iPhone restarted, so SpoofMe needs Apple's developer image again (about 20 MB, only once).",
                        "Stay on Wi-Fi or mobile data and keep SpoofMe open.",
@@ -386,7 +390,9 @@ struct FixView: View {
                     dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { importing = true }
                 }
             default:
-                steps(["Open LocalDevVPN and tap Connect. The VPN icon should show at the top of the screen.",
+                steps([engine.tunnelApp == "wireguard"
+                       ? "Open WireGuard and switch on the SpoofMe tunnel. The VPN icon should show at the top of the screen."
+                       : "Open LocalDevVPN and tap Connect. The VPN icon should show at the top of the screen.",
                        "Make sure you're on Wi-Fi or mobile data.",
                        "Allow Local Network: Settings › Apps › SpoofMe › Local Network.",
                        "Come back and tap Try again."])
@@ -406,5 +412,52 @@ struct FixView: View {
         }
         .padding(16)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+}
+
+/// Choose the app that makes the on-device tunnel, and set up WireGuard.
+struct TunnelView: View {
+    @EnvironmentObject var engine: Engine
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Tunnel app", selection: $engine.tunnelApp) {
+                    Text("LocalDevVPN").tag("localdevvpn")
+                    Text("WireGuard").tag("wireguard")
+                }
+                .pickerStyle(.segmented)
+            } footer: {
+                Text("SpoofMe needs a tunnel that stays inside your iPhone so it can reach your iPhone's developer tools. None of your internet traffic goes through it. Both apps are free; use whichever your App Store has.")
+            }
+
+            if engine.tunnelApp == "wireguard" {
+                Section("Set up WireGuard (once)") {
+                    Link(destination: Links.wireGuard) { Label("1. Get WireGuard from the App Store", systemImage: "arrow.down.app") }
+                    ShareLink(item: engine.wireGuardFile) { Label("2. Add the SpoofMe tunnel to WireGuard", systemImage: "square.and.arrow.up") }
+                    Label("3. In WireGuard, switch on “SpoofMe”", systemImage: "togglepower")
+                }
+                Section {
+                    Text("In step 2, choose WireGuard in the share sheet. If it isn't there, tap Save to Files, then in WireGuard tap + › Create from file or archive and pick SpoofMe.conf.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    Text("Keep SpoofMe running in the background: with WireGuard, SpoofMe itself answers the tunnel.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            } else {
+                Section("Set up LocalDevVPN (once)") {
+                    Link(destination: Links.localDevVPN) { Label("1. Get LocalDevVPN from the App Store", systemImage: "arrow.down.app") }
+                    Label("2. Open it and tap Connect, then Allow", systemImage: "togglepower")
+                }
+                Section {
+                    Text("App Store says it isn't available in your country? Switch to WireGuard above. It works the same way.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            Section {
+                Button("Reconnect now") { engine.wake() }
+            }
+        }
+        .navigationTitle("Tunnel app")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

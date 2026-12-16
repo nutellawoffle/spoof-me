@@ -161,7 +161,7 @@ struct ContentView: View {
             Banner(icon: connecting ? "antenna.radiowaves.left.and.right" : "exclamationmark.triangle.fill",
                    tint: connecting ? Color.secondary : Color.warn,
                    title: connecting ? "Connecting…" : problemTitle,
-                   text: connecting ? "Make sure LocalDevVPN is connected." : engine.status,
+                   text: connecting ? "Make sure \(engine.tunnelName) is connected." : engine.status,
                    action: connecting ? nil : "Fix") { sheet = .fix }
         }
         if let days = AppExpiry.daysLeft, days <= 2 {

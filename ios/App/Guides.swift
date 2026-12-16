@@ -15,7 +15,7 @@ enum Guides {
         id: "how", title: "How SpoofMe works", icon: "sparkles", color: .mint2,
         intro: "SpoofMe uses the location tool built into iOS for app developers. It's the same feature Xcode uses, so nothing is hacked or jailbroken.",
         steps: [
-            "LocalDevVPN makes a private tunnel that stays inside your iPhone. SpoofMe uses it to reach your iPhone's developer tools without a computer. None of your internet traffic goes through it.",
+            "LocalDevVPN (or WireGuard) makes a private tunnel that stays inside your iPhone. SpoofMe uses it to reach your iPhone's developer tools without a computer. None of your internet traffic goes through it.",
             "Your pairing file is the key that lets SpoofMe use those tools. It stays on your iPhone.",
             "When you set a location, every app sees it: Maps, Find My, Snapchat, games and so on.",
             "Keep SpoofMe running in the background. If you swipe it away in the app switcher, your real location comes back.",
@@ -28,7 +28,7 @@ enum Guides {
         intro: "You need a computer once, for about 10 minutes. After that, SpoofMe works on its own.",
         steps: [
             "On your iPhone, open Settings › Privacy & Security › Developer Mode, turn it on and restart. Then tap Turn On.",
-            "Install LocalDevVPN from the App Store. Open it, tap Connect and allow the VPN.",
+            "Install LocalDevVPN from the App Store, open it, tap Connect and allow the VPN. Not in your App Store? Use WireGuard instead: Settings › Tunnel app in SpoofMe shows how.",
             "On your computer, download iloader from iloader.app. On Windows, also install iTunes from Apple.",
             "Download SpoofMe for iPhone from spoofme.net/how-to (iPhone tab).",
             "Plug your iPhone in with a cable, open iloader and sign in with an Apple ID. A free one works. Apple may ask you to tap Allow on your iPhone.",
@@ -54,12 +54,12 @@ enum Guides {
         id: "connect", title: "If it says Not connected", icon: "wifi.exclamationmark", color: .warn,
         intro: "SpoofMe needs these to be true. Go down the list:",
         steps: [
-            "LocalDevVPN is on. Open it and tap Connect. The VPN icon should show at the top of your screen.",
+            "Your tunnel is on: LocalDevVPN connected, or the SpoofMe tunnel switched on in WireGuard. The VPN icon should show at the top of your screen.",
             "You're on Wi-Fi or mobile data. Airplane Mode with no Wi-Fi can stop the tunnel.",
             "Local Network is allowed: Settings › Apps › SpoofMe › Local Network on.",
             "Developer Mode is on: Settings › Privacy & Security › Developer Mode.",
             "Close SpoofMe from the app switcher and open it again.",
-            "Still stuck? Restart your iPhone, turn LocalDevVPN on, then open SpoofMe while online.",
+            "Still stuck? Restart your iPhone, turn your tunnel on, then open SpoofMe while online.",
             "If it says the pairing file was refused, make a new pairing file (see below)."
         ])
 
@@ -67,7 +67,7 @@ enum Guides {
         id: "restart", title: "After restarting your iPhone", icon: "restart", color: .mint2,
         intro: "A restart clears your fake location and Apple's developer image. SpoofMe sets it all up again by itself.",
         steps: [
-            "Open LocalDevVPN and tap Connect. It doesn't always reconnect after a restart.",
+            "Turn your tunnel on again (LocalDevVPN › Connect, or WireGuard › SpoofMe). It doesn't always reconnect after a restart.",
             "Open SpoofMe while you're online. The first connection after a restart takes about 20 seconds while it prepares your iPhone.",
             "Set your location again."
         ])
@@ -95,7 +95,19 @@ enum Guides {
             "Cancel or ask for a refund anytime at spoofme.net/refunds."
         ])
 
-    static let all = [howItWorks, firstSetup, refresh, notConnected, afterRestart, pairing, membership]
+    static let tunnel = Guide(
+        id: "tunnel", title: "LocalDevVPN or WireGuard", icon: "network", color: .ghost,
+        intro: "SpoofMe needs one free tunnel app. LocalDevVPN is the simplest. If it isn't in your country's App Store, WireGuard works too.",
+        steps: [
+            "LocalDevVPN: get it from the App Store, open it, tap Connect and allow the VPN.",
+            "WireGuard: get WireGuard from the App Store.",
+            "In SpoofMe, open Settings › Tunnel app, choose WireGuard and tap Add the SpoofMe tunnel to WireGuard.",
+            "Pick WireGuard in the share sheet (or save SpoofMe.conf to Files and import it in WireGuard with + › Create from file or archive).",
+            "In WireGuard, switch on SpoofMe. Keep SpoofMe running in the background."
+        ],
+        note: "Neither app sends your internet traffic anywhere. The tunnel only lets SpoofMe talk to your own iPhone.")
+
+    static let all = [howItWorks, firstSetup, tunnel, refresh, notConnected, afterRestart, pairing, membership]
 }
 
 struct GuideView: View {

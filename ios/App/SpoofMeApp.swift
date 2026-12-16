@@ -42,6 +42,8 @@ enum Links {
     static var mail: URL { URL(string: "mailto:\(email)?subject=SpoofMe%20iPhone%20help")! }
     static let localDevVPN = URL(string: "https://apps.apple.com/app/localdevvpn/id6755608044")!
     static let iloader = URL(string: "https://iloader.app")!
+    static let wireGuard = URL(string: "https://apps.apple.com/app/wireguard/id1441195209")!
+    static let wireGuardConf = URL(string: "https://spoofme.net/SpoofMe.conf")!
 }
 
 enum Haptic {
