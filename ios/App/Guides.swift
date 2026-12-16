@@ -34,9 +34,8 @@ enum Guides {
             "Plug your iPhone in with a cable, open iloader and sign in with an Apple ID. A free one works. Apple may ask you to tap Allow on your iPhone.",
             "Pick your iPhone in iloader, choose Import IPA and select SpoofMe-iPhone.ipa.",
             "On your iPhone, open Settings › General › VPN & Device Management, tap your Apple ID and tap Trust.",
-            "Open SpoofMe, allow Local Network when asked, and tap Pair this iPhone.",
-            "Your iPhone shows an alert: tap Allow (or Trust) and enter your passcode. Done!",
-            "On iOS older than 26: in iloader open Pairing File › Export, send the file to your iPhone and tap Import in SpoofMe instead."
+            "iOS 27 or later: open SpoofMe, tap Pair this iPhone, then in Settings › Privacy & Security › Developer Mode tap Pair with SpoofMe and type the code SpoofMe shows. Done!",
+            "iOS 26 or older: in iloader open Pairing File › Export (with the iPhone still plugged in), send the file to your iPhone and tap Import pairing file in SpoofMe."
         ],
         note: "Use the same Apple ID every time you refresh SpoofMe.")
 
@@ -77,10 +76,10 @@ enum Guides {
         id: "pairing", title: "Pair this iPhone again", icon: "key.fill", color: .ghost,
         intro: "Pair again after updating iOS, after resetting \"Location & Privacy\", or if SpoofMe says the pairing was refused.",
         steps: [
-            "Turn your tunnel on (LocalDevVPN or WireGuard).",
-            "In SpoofMe, open Settings › Pair this iPhone again.",
-            "Tap Allow (or Trust) on the alert and enter your passcode.",
-            "On iOS older than 26: use iloader on your computer instead (Pairing File › Export), send the file to your iPhone and tap Import a pairing file instead in SpoofMe's Settings."
+            "iOS 27 or later: in SpoofMe, open Settings › Pair this iPhone again and tap the button.",
+            "Open Settings › Privacy & Security › Developer Mode, scroll down and tap Pair with SpoofMe.",
+            "Type the 6-digit code SpoofMe shows (it also appears as a notification).",
+            "iOS 26 or older: use iloader on your computer instead (Pairing File › Export), send the file to your iPhone and tap Import a pairing file in SpoofMe's Settings."
         ],
         note: "The pairing gives SpoofMe access to your iPhone's developer tools. It stays on your iPhone. Never share a pairing file with anyone, including support.")
 

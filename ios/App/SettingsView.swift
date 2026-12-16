@@ -143,7 +143,14 @@ struct SettingsView: View {
             }
             Text(engine.status).font(.footnote).foregroundStyle(.secondary).textSelection(.enabled)
             NavigationLink { TunnelView() } label: { row("network", .mint2, "Tunnel app", engine.tunnelName) }
-            Button { engine.pairOnDevice(fresh: engine.hasPairing) } label: {
+            NavigationLink {
+                ScrollView {
+                    PairView(importFile: { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { importing = true } })
+                        .padding(20)
+                }
+                .navigationTitle(engine.hasPairing ? "Pair this iPhone again" : "Pair this iPhone")
+                .navigationBarTitleDisplayMode(.inline)
+            } label: {
                 row(engine.hasPairing ? "checkmark.circle.fill" : "link.badge.plus", engine.hasPairing ? Color.mint2 : Color.warn,
                     engine.hasPairing ? "Pair this iPhone again" : "Pair this iPhone", engine.hasPairing ? "Paired" : "Needed")
             }
@@ -151,7 +158,7 @@ struct SettingsView: View {
                 dismiss()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { importing = true }
             } label: {
-                row("doc.badge.plus", .secondary, "Import a pairing file instead", "")
+                row("doc.badge.plus", .secondary, "Import a pairing file", "")
             }
             HStack {
                 row("internaldrive", engine.ddi.ready ? Color.mint2 : (engine.ddi.failed ? Color.warn : Color.secondary), "Developer image",
@@ -354,7 +361,7 @@ struct FixView: View {
     }
 
     private var title: String {
-        if engine.conn == .awaitingTrust { return "Tap Allow on your iPhone" }
+        if engine.pairing { return "Pair in Settings" }
         if !engine.hasPairing { return "Pair this iPhone" }
         switch engine.conn {
         case .needsDeveloperMode: return "Turn on Developer Mode"
@@ -365,10 +372,8 @@ struct FixView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if engine.conn == .awaitingTrust {
-            steps(["An alert is showing on your iPhone, asking to allow pairing.",
-                   "Tap Allow (or Trust) and enter your passcode.",
-                   "SpoofMe connects by itself right after."])
+        if engine.pairing {
+            pairing
         } else if !engine.hasPairing || engine.conn == .badPairing {
             pairing
         } else {
@@ -396,22 +401,9 @@ struct FixView: View {
         }
     }
 
-    /// Pair right on the iPhone. The pairing file from iloader stays as a fallback.
-    @ViewBuilder private var pairing: some View {
-        steps(["Make sure \(engine.tunnelName) is on (the VPN icon shows at the top).",
-               "Tap Pair this iPhone below.",
-               "Your iPhone shows an alert: tap Allow (or Trust) and enter your passcode.",
-               "Done. SpoofMe remembers it, so you only do this once."])
-        BigButton(title: "Pair this iPhone", icon: "link", style: .primary) {
-            engine.pairOnDevice(fresh: engine.conn == .badPairing); Haptic.tap()
-        }
-        Button {
-            dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { importing = true }
-        } label: {
-            Label("Have a pairing file from iloader? Import it", systemImage: "doc.badge.plus").font(.footnote.weight(.semibold))
-        }
-        Text("Pairing right on the iPhone needs a recent iOS (26 or later). On older iOS, import a pairing file made with iloader on your computer.")
-            .font(.caption).foregroundStyle(.secondary)
+    /// Pair right on the iPhone (iOS 27+), or import a pairing file made with iloader.
+    private var pairing: some View {
+        PairView(importFile: { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { importing = true } })
     }
 
     private func steps(_ list: [String]) -> some View {

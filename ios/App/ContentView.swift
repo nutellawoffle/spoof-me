@@ -153,9 +153,11 @@ struct ContentView: View {
     }
 
     @ViewBuilder private var banners: some View {
-        if engine.conn == .awaitingTrust {
-            Banner(icon: "lock.shield", tint: .mint2, title: "Tap Allow on your iPhone",
-                   text: "Approve the alert and enter your passcode to pair SpoofMe.", action: nil) {}
+        if engine.pairing {
+            Banner(icon: "lock.shield", tint: .mint2,
+                   title: engine.pairPin.isEmpty ? "Pair in Settings" : "Code: \(engine.pairPin)",
+                   text: engine.pairPin.isEmpty ? "Settings › Privacy & Security › Developer Mode › Pair with SpoofMe" : "Type this code on the Pair with SpoofMe screen.",
+                   action: "Show") { sheet = .fix }
         } else if !engine.hasPairing {
             Banner(icon: "link.badge.plus", tint: .warn, title: "Finish setting up",
                    text: "Pair SpoofMe with this iPhone. It takes a few seconds.", action: "Pair") { sheet = .fix }
@@ -557,7 +559,7 @@ struct ConnectionPill: View {
     @EnvironmentObject var engine: Engine
     var body: some View {
         let (color, text): (Color, String) = {
-            if engine.conn == .awaitingTrust { return (Color.mint2, "Waiting for Allow…") }
+            if engine.pairing { return (Color.mint2, "Pairing…") }
             if !engine.hasPairing { return (Color.warn, "Not paired") }
             switch engine.conn {
             case .spoofing: return (Color.mint2, engine.trip != nil ? "Travelling" : "Location active")

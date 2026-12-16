@@ -2,6 +2,7 @@ import Foundation
 import CoreLocation
 import MapKit
 import Combine
+import UIKit
 
 /// Connection to this iPhone's developer services, plus teleport and travel.
 final class Engine: NSObject, ObservableObject, CLLocationManagerDelegate {
@@ -73,6 +74,10 @@ final class Engine: NSObject, ObservableObject, CLLocationManagerDelegate {
         ddi.fetchIfNeeded()
         if hasPairing { start() }
         poller = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.poll() }
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self, self.pairing else { return }
+            self.pairer.enterBackground()
+        }
     }
 
     // MARK: Pairing file
@@ -108,13 +113,55 @@ final class Engine: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
     }
 
-    /// Pairs SpoofMe with this iPhone right here: iOS shows an Allow / Trust alert,
-    /// and the pairing is saved, so no computer or pairing file is needed.
+    // MARK: On-device pairing (iOS 27+)
+
+    let pairer = PairHost()
+    @Published var pairPhase: PairHost.Phase = .idle
+    @Published var pairPin = ""
+    @Published var pairText = ""
+    var pairing: Bool { [.waiting, .connected, .pin].contains(pairPhase) }
+
+    /// Makes SpoofMe show up as "Pair with SpoofMe" in Settings › Developer Mode.
     func pairOnDevice(fresh: Bool = false) {
-        if fresh { try? FileManager.default.removeItem(at: pairingURL); hasPairing = false }
-        conn = .connecting
-        status = "Starting pairing…"
-        if started { refreshPort(); sm_connect() } else { start() }
+        PortFinder.find(timeout: 1) { _ in }   // asks for Local Network access if needed
+        if let err = pairer.start(path: pairingURL.path) {
+            pairPhase = .error
+            pairText = err.isEmpty ? "Couldn't start pairing. Allow Local Network for SpoofMe in Settings › Apps › SpoofMe." : err
+            return
+        }
+        pairPhase = .waiting
+        pairPin = ""
+        pairText = pairer.text
+        keepAlive(true)
+    }
+
+    func stopPairing() {
+        pairer.stop()
+        pairPhase = .idle
+        pairPin = ""
+        if active == nil { keepAlive(false) }
+    }
+
+    private func pollPairing() {
+        let p = pairer.phase
+        let pin = pairer.pin
+        let text = pairer.text
+        if pin != pairPin { pairPin = pin; if !pin.isEmpty { pairer.showPin(pin); Haptic.tap() } }
+        if text != pairText { pairText = text }
+        guard p != pairPhase else { return }
+        pairPhase = p
+        switch p {
+        case .paired:
+            pairer.finish()
+            Haptic.success()
+            hasPairing = true
+            if active == nil { keepAlive(false) }
+            if started { refreshPort(); sm_connect() } else { start() }
+        case .error, .stopped:
+            pairer.finish()
+            if active == nil { keepAlive(false) }
+        default: break
+        }
     }
 
     // MARK: Connection
@@ -138,7 +185,7 @@ final class Engine: NSObject, ObservableObject, CLLocationManagerDelegate {
             if let a = active { sm_set(a.latitude, a.longitude); keepAlive(true) }
         case 1:
             conn = .badPairing
-            status = "That pairing file isn't valid. Tap Pair this iPhone to make a new one."
+            status = "That pairing file isn't valid. Pair this iPhone again or import a new file."
         case 2:
             conn = .error
             status = "The tunnel address in Settings isn't valid."
@@ -169,6 +216,7 @@ final class Engine: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     private func poll() {
+        if pairPhase != .idle && pairPhase != .paired { pollPairing() }
         guard started else { return }
         if let p = sm_status() {
             let s = String(cString: p)
