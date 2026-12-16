@@ -21,6 +21,14 @@ use idevice::rsd::RsdHandshake;
 use idevice::RsdService;
 use tokio::sync::Notify;
 
+mod wg;
+
+/// Starts the loopback WireGuard peer (for the WireGuard app option).
+#[unsafe(no_mangle)]
+pub extern "C" fn sm_wg_start() {
+    wg::start();
+}
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Want {
     Idle,
@@ -220,8 +228,8 @@ async fn session(s: &Shared, addr: IpAddr, pairing: &mut RpPairingFile, quick_re
     let port = *s.port.lock().unwrap();
     let stream = tokio::time::timeout(STEP, tokio::net::TcpStream::connect(SocketAddr::new(addr, port)))
         .await
-        .map_err(|_| Fail::net("LocalDevVPN didn't answer"))?
-        .map_err(|_| Fail::net("Can't reach your iPhone. Turn on LocalDevVPN"))?;
+        .map_err(|_| Fail::net("The tunnel didn't answer. Is LocalDevVPN or WireGuard on?"))?
+        .map_err(|_| Fail::net("Can't reach your iPhone. Turn on LocalDevVPN or WireGuard"))?;
     let mut rpc = RemotePairingClient::new(RpPairingSocket::new(stream), "SpoofMe");
     tokio::time::timeout(STEP, rpc.connect(pairing, async || "000000".to_string()))
         .await
