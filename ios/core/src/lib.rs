@@ -49,6 +49,7 @@ enum State {
     NeedsDeveloperMode = 5,
     NeedsImage = 6,
     BadPairing = 7,
+    AwaitingTrust = 8,
 }
 
 struct Shared {
@@ -57,6 +58,7 @@ struct Shared {
     state: Mutex<State>,
     port: Mutex<u16>,
     ddi_dir: Mutex<String>,
+    pairing_path: String,
     notify: Notify,
 }
 
@@ -91,6 +93,8 @@ pub extern "C" fn sm_set_ddi_dir(path: *const c_char) {
 
 /// Starts the background worker. Returns 0 on success, 1 if the pairing file
 /// can't be read, 2 if the host address is invalid, 3 if already started.
+/// If there is no file at `pairing_path`, a new pairing is made on the next
+/// connection (the iPhone asks its owner to approve it) and saved there.
 #[unsafe(no_mangle)]
 pub extern "C" fn sm_start(pairing_path: *const c_char, host: *const c_char, port: u16) -> i32 {
     if STATE.get().is_some() {
@@ -98,9 +102,12 @@ pub extern "C" fn sm_start(pairing_path: *const c_char, host: *const c_char, por
     }
     let path = unsafe { CStr::from_ptr(pairing_path) }.to_string_lossy().into_owned();
     let host = unsafe { CStr::from_ptr(host) }.to_string_lossy().into_owned();
-    let pairing = match std::fs::read(&path).ok().and_then(|b| RpPairingFile::from_bytes(&b).ok()) {
-        Some(p) => p,
-        None => return 1,
+    let pairing = match std::fs::read(&path) {
+        Ok(b) => match RpPairingFile::from_bytes(&b) {
+            Ok(p) => p,
+            Err(_) => return 1,
+        },
+        Err(_) => RpPairingFile::generate("SpoofMe"),
     };
     let addr: IpAddr = match host.parse() {
         Ok(a) => a,
@@ -112,6 +119,7 @@ pub extern "C" fn sm_start(pairing_path: *const c_char, host: *const c_char, por
         state: Mutex::new(State::NotStarted),
         port: Mutex::new(if port == 0 { 49152 } else { port }),
         ddi_dir: Mutex::new(String::new()),
+        pairing_path: path,
         notify: Notify::new(),
     });
     let _ = STATE.set(shared.clone());
@@ -200,6 +208,11 @@ async fn worker(s: Arc<Shared>, addr: IpAddr, mut pairing: RpPairingFile) {
                     continue;
                 }
                 report(&s, state, msg);
+                // Don't keep asking the owner to approve: wait until they tap Pair / Try again.
+                if state == State::BadPairing {
+                    let mut w = s.want.lock().unwrap();
+                    *w = Want::Idle;
+                }
                 // Wait for the user to do something, or retry by itself after a few seconds.
                 let pause = if state == State::Error { 4 } else { 8 };
                 tokio::select! {
@@ -231,10 +244,32 @@ async fn session(s: &Shared, addr: IpAddr, pairing: &mut RpPairingFile, quick_re
         .map_err(|_| Fail::net("The tunnel didn't answer. Is LocalDevVPN or WireGuard on?"))?
         .map_err(|_| Fail::net("Can't reach your iPhone. Turn on LocalDevVPN or WireGuard"))?;
     let mut rpc = RemotePairingClient::new(RpPairingSocket::new(stream), "SpoofMe");
-    tokio::time::timeout(STEP, rpc.connect(pairing, async || "000000".to_string()))
+    let before = pairing.to_bytes();
+    let new_pairing = !std::path::Path::new(&s.pairing_path).exists();
+    if new_pairing {
+        report(s, State::AwaitingTrust, "Tap Allow on the alert on your iPhone, then enter your passcode");
+    }
+    // A new pairing waits for the owner to approve it on screen, so give it time.
+    let wait = if new_pairing { Duration::from_secs(180) } else { Duration::from_secs(60) };
+    tokio::time::timeout(wait, rpc.connect(pairing, async || "000000".to_string()))
         .await
-        .map_err(|_| Fail::net("Your iPhone didn't answer"))?
-        .map_err(|e| Fail(State::BadPairing, format!("Your pairing file was refused ({e}). Make a new one")))?;
+        .map_err(|_| {
+            if new_pairing { Fail(State::BadPairing, "Pairing wasn't approved in time. Tap Pair again".into()) }
+            else { Fail::net("Your iPhone didn't answer") }
+        })?
+        .map_err(|e| {
+            if new_pairing { Fail(State::BadPairing, format!("Pairing was declined or failed ({e}). Tap Pair again")) }
+            else { Fail(State::BadPairing, format!("Your pairing was refused ({e}). Pair this iPhone again")) }
+        })?;
+    // Save a new or refreshed pairing so next time is instant.
+    let after = pairing.to_bytes();
+    if new_pairing || after != before {
+        let tmp = format!("{}.tmp", s.pairing_path);
+        if std::fs::write(&tmp, &after).is_ok() {
+            let _ = std::fs::rename(&tmp, &s.pairing_path);
+        }
+        report(s, State::Connecting, "Paired! Connecting…");
+    }
     let tunnel_port = rpc.create_tcp_listener().await.map_err(|e| Fail::net(format!("Tunnel ({e})")))?;
     let tstream = tokio::time::timeout(STEP, tokio::net::TcpStream::connect(SocketAddr::new(addr, tunnel_port)))
         .await
