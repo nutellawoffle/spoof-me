@@ -15,3 +15,6 @@ tokio = { version = "1", features = ["rt", "time", "sync", "macros", "net"] }
 opt-level = "z"
 lto = true
 strip = true
+
+[dev-dependencies]
+plist = "1"
