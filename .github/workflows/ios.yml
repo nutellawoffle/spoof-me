@@ -5,6 +5,10 @@ on:
   push:
     paths: ["ios/**", ".github/workflows/ios.yml"]
 
+concurrency:
+  group: ios-build
+  cancel-in-progress: true
+
 jobs:
   ios:
     runs-on: macos-15-intel
@@ -23,28 +27,14 @@ jobs:
         run: |
           curl -sL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
           unzip -q /tmp/xcodegen.zip -d /tmp
-          python3 - <<'PY'
-          import zlib, struct, math
-          W=1024; rows=[]
-          for y in range(W):
-              r=bytearray([0])
-              for x in range(W):
-                  d=math.hypot(x-512,y-470)
-                  if d<250 and not d<110: r+=bytes((0x8B,0xF0,0xC8))
-                  elif d<110: r+=bytes((0x09,0x09,0x0B))
-                  elif y>470 and abs(x-512)<(760-y)*0.62 and y<760: r+=bytes((0x8B,0xF0,0xC8))
-                  else: r+=bytes((0x09,0x09,0x0B))
-              rows.append(bytes(r))
-          def ch(t,d): return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d))
-          png=b'\x89PNG\r\n\x1a\n'+ch(b'IHDR',struct.pack('>IIBBBBB',W,W,8,2,0,0,0))+ch(b'IDAT',zlib.compress(b''.join(rows),9))+ch(b'IEND',b'')
-          open('App/Assets.xcassets/AppIcon.appiconset/icon.png','wb').write(png)
-          PY
           /tmp/xcodegen/bin/xcodegen generate
       - name: Build the app
         run: |
           xcodebuild -project SpoofMe.xcodeproj -scheme SpoofMe -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -40
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > build.log 2>&1 \
+            || { grep -E "error:" -A4 build.log | head -200; exit 1; }
+          tail -5 build.log
           test -d build/Build/Products/Release-iphoneos/SpoofMe.app
       - name: Package the .ipa
         run: |
