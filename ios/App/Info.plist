@@ -9,13 +9,14 @@
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleName</key><string>SpoofMe</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>1.0.0</string>
+  <key>CFBundleVersion</key><string>2</string>
   <key>LSRequiresIPhoneOS</key><true/>
   <key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
   <key>UILaunchScreen</key><dict/>
   <key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>
   <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
+  <key>UIStatusBarStyle</key><string>UIStatusBarStyleLightContent</string>
   <key>UIBackgroundModes</key><array><string>location</string></array>
   <key>NSLocationWhenInUseUsageDescription</key><string>SpoofMe keeps running in the background while a location is set, so your new location stays on.</string>
   <key>NSLocationAlwaysAndWhenInUseUsageDescription</key><string>SpoofMe keeps running in the background while a location is set, so your new location stays on.</string>
@@ -23,5 +24,17 @@
   <key>NSBonjourServices</key><array><string>_remotepairing._tcp</string></array>
   <key>UIFileSharingEnabled</key><true/>
   <key>LSSupportsOpeningDocumentsInPlace</key><true/>
+  <key>CFBundleDocumentTypes</key><array><dict>
+    <key>CFBundleTypeName</key><string>Pairing file</string>
+    <key>CFBundleTypeRole</key><string>Viewer</string>
+    <key>LSHandlerRank</key><string>Alternate</string>
+    <key>LSItemContentTypes</key><array><string>com.apple.property-list</string><string>public.xml</string><string>net.spoofme.pairing</string></array>
+  </dict></array>
+  <key>UTImportedTypeDeclarations</key><array><dict>
+    <key>UTTypeIdentifier</key><string>net.spoofme.pairing</string>
+    <key>UTTypeDescription</key><string>iPhone pairing file</string>
+    <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+    <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>mobiledevicepairing</string><string>pairing</string></array></dict>
+  </dict></array>
 </dict>
 </plist>
